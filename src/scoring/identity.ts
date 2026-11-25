@@ -92,7 +92,8 @@ export function listInWords(items: readonly string[]): string {
 }
 
 /** Compares one query key with a candidate's values. */
-function matchKey(key: QueryKey, query: Query, records: readonly SourceRecord[], listedPaths: ReadonlySet<string>): KeyMatch {
+function matchKey(key: QueryKey, query: Query, candidate: Candidate, listedPaths: ReadonlySet<string>): KeyMatch {
+  const records = candidate.records;
   let state: KeyState = 'silent';
   let isStructured = false;
   let value: string | null = null;
@@ -155,6 +156,13 @@ function matchKey(key: QueryKey, query: Query, records: readonly SourceRecord[],
     for (const item of items.filter((candidate) => isCompatible(candidate.value))) {
       confirm(item.value, item.quality === 'structured', item.record.source);
     }
+    // The site's own markup naming the business exactly as the query does confirms a place listed under a newer name.
+    const isOtherPlace = items.some((item) => namesOtherPlace(queryName, item.value));
+    const brandNames = isOtherPlace ? [] : fieldItems(candidate.brandRecords, 'name')
+      .filter((item) => item.quality === 'structured' && compareNames(queryName, item.value) === 'equal');
+    for (const item of brandNames) {
+      confirm(item.value, true, item.record.source);
+    }
     state = state === 'silent' && items.length > 0 ? 'contradicted' : state;
   } else if (key === 'town' && query.address !== null) {
     // Confirm-only: a free-text address may simply not mention the town.
@@ -177,7 +185,7 @@ function isStreetPart(part: string): boolean {
 
 /** Scores one candidate on its own (the identity base rules), before any tie. */
 function assessCandidate(candidate: Candidate, query: Query, listedPaths: ReadonlySet<string>): CandidateAssessment {
-  const keys = QUERY_KEYS.map((key) => matchKey(key, query, candidate.records, listedPaths));
+  const keys = QUERY_KEYS.map((key) => matchKey(key, query, candidate, listedPaths));
   const origins = [...new Set(candidate.records.map((record) => record.origin))];
   const hasStructured = candidate.records.some((record) => record.evidence.some((evidence) => evidence.quality === 'structured'));
   const pinned = keys.find((match) => PINNING_KEYS.has(match.key) && match.state === 'confirmed' && match.isStructured);

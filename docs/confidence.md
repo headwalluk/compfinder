@@ -84,6 +84,10 @@ treated as stale data and shown as field conflicts.
 A website from your query that the sources confirm is treated more gently. If the name is the
 only thing that disagrees, the candidate is kept under `identity.name-mismatch`, so a trading
 name, a rebrand or a bad typo still returns data, at a score low enough to say it needs checking.
+A place listed under a newer name (a Google listing called
+`Example Vision Systems` for `Example Automation`) is kept when its own website's structured markup
+names the business exactly as you did (`Example Automation Ltd`), unless the listing's name is
+for another place (`South Kensington` for `Kensington`).
 
 The name you type is matched forgivingly: it agrees with a source's name when all its words are in
 that name (or the other way round), allowing one typo (a wrong, missing, extra or swapped letter)

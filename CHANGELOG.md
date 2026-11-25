@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A business listed on Google Places under a newer trading name was rejected when queried by its
+  registered name, even though its own website's markup gives that name. The site's structured
+  name now confirms the query's name for a place on that site.
+
 ## [1.0.0] - 2026-11-25
 
 ### Added

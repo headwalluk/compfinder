@@ -368,6 +368,20 @@ describe('identity rules', () => {
     assert.deepEqual(result.identity.reasons, ['every candidate contradicts the query: Example Estates Reading (different name)']);
   });
 
+  test('a place listed under a newer name is kept when its own site\'s markup names the business exactly as the query does', () => {
+    const place = record('google-places-api', [
+      fact.name('Example Vision Systems'), fact.address({ postcode: POSTCODE }), fact.placeId(PLACE_ID), fact.website('https://example.com/'),
+    ]);
+    const brand = (name: string, quality: 'structured' | 'loose' = 'structured') => record('web-fetch', [fact.name(name, quality), fact.website('https://example.com/')], { scope: 'brand' });
+    const kept = score({ name: 'Example Automation' }, [place, brand('Example Automation Ltd')]);
+    assert.equal(kept.identity.rejected.length, 0);
+    assert.equal(kept.fields.place_id.value, PLACE_ID);
+    assert.equal(score({ name: 'Example Automation' }, [place, brand('Example Automation Ltd', 'loose')]).identity.rejected.length, 1, 'loose markup isn\'t enough');
+    assert.equal(score({ name: 'Example Automation' }, [place, brand('Example')]).identity.rejected.length, 1, 'a shorter brand name isn\'t enough');
+    const southBranch = record('google-places-api', [fact.name('Example South Kensington'), fact.placeId(PLACE_ID), fact.website('https://example.com/')]);
+    assert.equal(score({ name: 'Example Kensington' }, [southBranch, brand('Example Kensington')]).identity.rejected.length, 1, 'the place names another place');
+  });
+
   test('identity.name-mismatch: the query\'s site is confirmed but its name isn\'t; kept, capped at 40', () => {
     const result = score({ name: 'Totally Different Agents', url: 'https://example.com/' }, [siteBranch]);
     assert.equal(result.identity.confidence, 40);
