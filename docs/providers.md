@@ -125,7 +125,9 @@ metered by Google.
   4. the best name with a hint from the URL's path (`/bookshops/reading` gives `reading`), when
      the path names a place rather than a kind of page (`/contact-us` doesn't);
   5. a phone a page showed;
-  6. for a home page with a name but no location or phone (a chain's home page), the name alone.
+  6. for a name with a website but no location or phone (a chain's home page), the name alone.
+     The website is the query's, or one another provider found (Brave, for a query with only a
+     name).
 
   The query's own values come first, so a branch page another provider happened to find can't
   narrow a town-wide query to that one branch. When no name is known at all (the site is blocked,
@@ -134,7 +136,7 @@ metered by Google.
   only a kind of page. A page's phone comes after the path because it may be a call-tracking
   number Google doesn't know. A search on a domain-derived name, on a name alone,
   or, for a home page, on a found name that only spells the domain (`ExampleGym` on `examplegym.com`),
-  **keeps only places whose website is on the query's site**, so a namesake elsewhere is
+  **keeps only places whose website is on the business's site**, so a namesake elsewhere is
   never taken. With nothing to search for, it waits for an earlier stage, and is
   skipped if nothing turns up. It asks for at most 5 candidates, and sends the lookup's
   country as `regionCode`, which favours places there without excluding others.

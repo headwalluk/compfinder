@@ -170,6 +170,9 @@ describe('google-places-api', () => {
   test('a home page with a name but no location searches the name alone, kept to the site; no name puts the path before a page\'s phone', () => {
     const plan = (input: QueryInput, fields: Record<string, unknown>) => searchPlan({ query: makeQuery(input), fields } as unknown as Parameters<typeof searchText>[0]);
     assert.deepEqual(plan({ url: 'https://example.com/' }, { name: 'Example Estates' }), { text: 'Example Estates', siteDomain: 'example.com' });
+    assert.deepEqual(plan({ name: 'Example Estates' }, { website: { url: 'https://example.com/', domain: 'example.com' } }),
+      { text: 'Example Estates', siteDomain: 'example.com' }, 'a website another provider found counts as the query\'s would');
+    assert.equal(plan({ name: 'Example Estates' }, {}), null, 'a name with no website, location or phone has nothing to search with');
     assert.deepEqual(plan({ url: 'https://www.example.co.uk/offices/estate-agents-in-wokingham/' }, { phone: { e164: '+441182178418', display: '0118 217 8418' } }),
       { text: 'example, estate agents in wokingham', siteDomain: 'example.co.uk' });
     assert.deepEqual(plan({ url: 'https://www.example-gym.com/' }, { name: 'ExampleGym', address: { lines: [], town: null, county: null, postcode: 'LS2 8LY', country_code: 'GB', formatted: null, lat: null, lon: null } }),

@@ -137,6 +137,8 @@ export function searchPlan(knowledge: Knowledge): SearchPlan | null {
     && name !== null && domainName !== null && compactWords(name) === compactWords(domainName);
   const location = queryLocation ?? fields.address?.postcode ?? fields.address?.town ?? null;
   const foundPhone = fields.phone?.display ?? null;
+  // The query's website, else one another provider found.
+  const website = query.website ?? fields.website ?? null;
   const hint = query.website === null ? null : pathHint(query.website.url);
   // A branch page's path names the branch; a phone the page showed may be a call-tracking number Google doesn't know.
   const isPlaceHint = hint !== null && hint.toLowerCase().split(' ').some((word) => !PAGE_WORDS.has(word));
@@ -152,12 +154,12 @@ export function searchPlan(knowledge: Knowledge): SearchPlan | null {
     text = `${name}, ${hint}`;
   } else if (foundPhone !== null) {
     text = foundPhone;
-  } else if (name !== null && query.website !== null) {
+  } else if (name !== null && website !== null) {
     // A name alone (a chain's home page with no location) finds its places anywhere: keep those on its own site.
     text = name;
     isSiteOnly = true;
   }
-  return text === null ? null : { text, siteDomain: isSiteOnly ? query.website?.domain ?? null : null };
+  return text === null ? null : { text, siteDomain: isSiteOnly ? website?.domain ?? null : null };
 }
 
 /** The text a search would send, or null when there's nothing to search with. */
