@@ -6,8 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-05
+
 ### Fixed
 
+- A query with only a name never searched Google Places when the business's site gave no single
+  location or phone (a business with several branches), even after Brave Search found its
+  website. The name alone is now searched, keeping only places whose website is on that site.
 - A business listed on Google Places under a newer trading name was rejected when queried by its
   registered name, even though its own website's markup gives that name. The site's structured
   name now confirms the query's name for a place on that site.
@@ -184,5 +189,6 @@ All notable changes to this project are documented here. The format follows
 - A Google Maps `?cid=` link in a site's schema (`hasMap` or `sameAs`) links the site to Google's
   listing for the same place, so they agree even when their phone or address differs.
 
-[Unreleased]: https://github.com/headwalluk/compfinder/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/headwalluk/compfinder/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/headwalluk/compfinder/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/headwalluk/compfinder/releases/tag/v1.0.0
