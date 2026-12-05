@@ -17,6 +17,8 @@ import { ruleScore, type RuleId } from './rules.js';
 
 /** Fields about one place, capped by the identity. */
 const LOCATION_FIELDS: ReadonlySet<FieldName> = new Set(['name', 'address', 'phone', 'email', 'place_id']);
+/** Location fields the business's own site gives, which an unlinked Google listing doesn't make less sure. */
+const SITE_LOCATION_FIELDS: ReadonlySet<FieldName> = new Set(['name', 'email']);
 /** Fields a head-office record can't answer for a branch. */
 const HEAD_OFFICE_CAPPED_FIELDS: ReadonlySet<FieldName> = new Set(['address', 'phone', 'email']);
 
@@ -281,7 +283,9 @@ export function scoreField<Field extends Exclude<FieldName, 'logo' | 'socials'>>
       const isBranchPage = field === 'website' && result.value !== null && !isSiteRoot((result.value as FieldValues['website']).url);
       // A chain's identity is its brand: even its name and email belong to the brand, not to one place.
       const isChain = context.identity.rules.includes('identity.chain');
-      if ((LOCATION_FIELDS.has(field) && !isChain) || isBranchPage) {
+      const isFromSite = winner.items.some((item) => item.record.source !== QUERY_SOURCE && item.record.unlinkedSite === undefined);
+      const isSiteValue = SITE_LOCATION_FIELDS.has(field) && isFromSite && context.identity.rules.includes('identity.unlinked-listing');
+      if ((LOCATION_FIELDS.has(field) && !isChain && !isSiteValue) || isBranchPage) {
         applyCap(result, 'field.identity-cap', context.identity.confidence, `capped at the identity's confidence (${context.identity.confidence})`);
       } else {
         applyCap(result, 'field.brand-cap', context.identity.brandConfidence, `capped at the brand's confidence (${context.identity.brandConfidence})`);

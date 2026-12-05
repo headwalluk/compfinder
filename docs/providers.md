@@ -136,10 +136,13 @@ metered by Google.
   only a kind of page. A page's phone comes after the path because it may be a call-tracking
   number Google doesn't know. A search on a domain-derived name, on a name alone,
   or, for a home page, on a found name that only spells the domain (`ExampleGym` on `examplegym.com`),
-  **keeps only places whose website is on the business's site**, so a namesake elsewhere is
-  never taken. It runs after Brave Search and `web-fetch`, so it can use what they found, and is
-  skipped if there's still nothing to search for. It asks for at most 5 candidates, and sends
-  the lookup's country as `regionCode`, which favours places there without excluding others.
+  **drops places whose website is on another site**, so a namesake elsewhere is never taken. A
+  place with no website on Google is kept, but unless the site ties it to the business (by a
+  phone or postcode), the identity is capped by `identity.unlinked-listing`
+  ([confidence](confidence.md)) and a warning names the listing. It runs after Brave Search and
+  `web-fetch`, so it can use what they found, and is skipped if there's still nothing to search
+  for. It asks for at most 5 candidates, and sends the lookup's country as `regionCode`, which
+  favours places there without excluding others.
 - **Checking a namesake's website.** When a place is named like the query but its website is on
   another site, its website is fetched (for at most two places a lookup, cached for an hour, and
   not metered). One that redirects to the query's site (an old `.co.uk` sending visitors to the

@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- A name-only Google Places search, kept to the business's own site, now keeps a place that has no
+  website on Google rather than dropping it. Unless the site ties it to the business, the identity
+  is capped at 30 under the new rule `identity.unlinked-listing`, and a warning names the listing,
+  so its place ID, address and phone are returned for the caller to check.
+
 ## [1.0.1] - 2026-12-05
 
 ### Fixed

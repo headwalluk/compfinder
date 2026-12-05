@@ -197,6 +197,22 @@ describe('google-places-api', () => {
     assert.equal(result.fields.place_id.value, 'ChIJexampleReading001', 'the namesake on another site is dropped');
   });
 
+  test('a name-only search keeps a place with no website at low confidence, with a warning, and still drops a namesake elsewhere', async () => {
+    const { result } = await find({ name: 'Example Estates', url: 'https://example.com/' }, {
+      'https://example.com/robots.txt': { status: 403, body: '' },
+      [SEARCH_URL]: { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ places: [
+        { id: 'ChIJnamesakeElsewhere01', displayName: { text: 'Example Estates' }, websiteUri: 'https://not-example.org/' },
+        { id: 'ChIJexampleThame00001', displayName: { text: 'Example Estates Ltd' }, nationalPhoneNumber: '01844 211045',
+          formattedAddress: '17 High St, Thame OX9 2BZ', addressComponents: [{ longText: 'OX9 2BZ', types: ['postal_code'] }, { longText: 'Thame', types: ['postal_town'] }] },
+      ] }) },
+    });
+    assert.equal(result.fields.place_id.value, 'ChIJexampleThame00001');
+    assert.equal(result.identity.confidence, 30);
+    assert.ok(result.identity.rules.includes('identity.unlinked-listing'), JSON.stringify(result.identity));
+    assert.ok(result.warnings.some((warning) => warning.startsWith('Google lists Example Estates Ltd (Thame) with no website, so nothing ties it to example.com.')),
+      JSON.stringify(result.warnings));
+  });
+
   test('a branch page renamed by a redirect is confirmed by Google\'s place on the new page, which is the website shown', async () => {
     const { result } = await find({ name: 'Example Estates Putney', url: 'https://example.com/branches/putney-roehampton-and-putney-vale' }, {
       'https://example.com/robots.txt': { body: 'User-agent: *\nAllow: /\n', headers: { 'content-type': 'text/plain' } },

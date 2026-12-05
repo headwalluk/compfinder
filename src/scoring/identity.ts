@@ -507,6 +507,19 @@ export function resolveIdentity(candidates: readonly Candidate[], query: Query):
       reasons.push(`the page asked about gives only the site's own brand${siteName === null ? '' : ` (${siteName})`}, not a place; capped at ${cap}`);
       warnings.push(`The page asked about gives no address or phone, only the site's own brand${siteName === null ? '' : ` "${siteName}"`}, which may be a network's or a parent's rather than this business's.`);
     }
+    const places = sourced.filter((record) => record.scope === 'location');
+    const unlinkedSite = places[0]?.unlinkedSite;
+    if (unlinkedSite !== undefined && places.every((record) => record.unlinkedSite !== undefined)) {
+      const cap = ruleScore('identity.unlinked-listing');
+      const listingName = fieldItems(places, 'name')[0]?.value ?? 'a place';
+      const address = fieldItems(places, 'address')[0]?.value;
+      const where = address?.town ?? address?.postcode ?? null;
+      const listing = `${listingName}${where === null ? '' : ` (${where})`}`;
+      confidence = Math.min(confidence, cap);
+      rules.push('identity.unlinked-listing');
+      reasons.push(`only Google's listing for ${listing} gives a place, and it has no website to tie it to ${unlinkedSite}; capped at ${cap}`);
+      warnings.push(`Google lists ${listing} with no website, so nothing ties it to ${unlinkedSite}. Its place ID, address and phone are kept at low confidence: check that it's this business.`);
+    }
   }
   return { confidence, rules, reasons, leaders, rejected, others, brandConfidence, isHeadOffice, warnings };
 }

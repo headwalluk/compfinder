@@ -272,10 +272,13 @@ export function createGooglePlacesProvider(): Provider {
       const records: SourceRecord[] = [];
       for (const [index, record] of resolved.entries()) {
         const place = found[index]?.place;
-        // A search on the domain's name finds namesakes too: keep only places whose website is on that site.
+        // A search on the domain's name finds namesakes too: keep places whose website is on that site, or that have none.
         const website = record.evidence.find((item) => item.field === 'website');
-        const isKept = siteDomain === null || (website?.field === 'website' && isSameSite(website.value.domain, siteDomain));
-        if (isKept) {
+        const isUnlinked = siteDomain !== null && website === undefined;
+        const isKept = siteDomain === null || isUnlinked || (website?.field === 'website' && isSameSite(website.value.domain, siteDomain));
+        if (siteDomain !== null && isUnlinked) {
+          records.push({ ...record, unlinkedSite: siteDomain });
+        } else if (isKept) {
           records.push(record);
         }
         if (isKept && place?.businessStatus !== undefined && place.businessStatus !== OPERATIONAL) {

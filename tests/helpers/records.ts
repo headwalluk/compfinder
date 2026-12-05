@@ -65,7 +65,7 @@ export const fact = {
 export function record(
   source: SourceName,
   evidence: Evidence[],
-  options: { origin?: string; scope?: RecordScope; role?: RecordRole; subject?: string } = {},
+  options: { origin?: string; scope?: RecordScope; role?: RecordRole; subject?: string; unlinkedSite?: string } = {},
 ): SourceRecord {
   const defaultOrigins: Partial<Record<SourceName, string>> = {
     'web-fetch': 'site:example.com',
@@ -78,6 +78,7 @@ export function record(
     scope: options.scope ?? 'location',
     role: options.role ?? 'unknown',
     evidence,
+    ...(options.unlinkedSite === undefined ? {} : { unlinkedSite: options.unlinkedSite }),
   };
 }
 

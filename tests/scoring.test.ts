@@ -202,6 +202,26 @@ describe('linking records into places', () => {
     assert.ok(!home.identity.rules.includes('identity.site-brand-only'), 'on a home page the brand is the business');
   });
 
+  test('identity.unlinked-listing: a Google listing with no website, which nothing ties to the site, is kept at low confidence', () => {
+    const brand = record('web-fetch', [fact.name('Example Estates'), fact.website('https://example.com/'), fact.email('info@example.com', 'loose')], { scope: 'brand' });
+    const listing = record('google-places-api', [
+      fact.name('Example Estates Ltd'), fact.phone(PHONE), fact.address({ lines: ['1 Broad St'], town: 'Reading', postcode: POSTCODE }), fact.placeId(PLACE_ID),
+    ], { unlinkedSite: 'example.com' });
+    const result = score({ name: 'Example Estates', url: 'https://example.com/' }, [brand, listing]);
+    expectRules(result.identity.rules, ['identity.single-structured', 'identity.unlinked-listing']);
+    assert.equal(result.identity.confidence, 30);
+    assert.equal(result.fields.place_id.value, PLACE_ID);
+    assert.equal(result.fields.place_id.confidence, 30);
+    assert.equal(result.fields.phone.confidence, 30);
+    assert.equal(result.fields.name.confidence, 60, 'the site gives the name, so the listing\'s doubt doesn\'t lower it');
+    assert.equal(result.fields.email.confidence, 40);
+    assert.ok(result.identity.warnings.some((warning) => warning.includes('Example Estates Ltd (Reading) with no website')));
+    const site = record('web-fetch', [fact.name('Example Estates'), fact.phone(PHONE), fact.website('https://example.com/')]);
+    const linked = score({ name: 'Example Estates', url: 'https://example.com/' }, [site, listing]);
+    assert.ok(!linked.identity.rules.includes('identity.unlinked-listing'), 'the site\'s own phone ties the listing to it');
+    assert.equal(linked.identity.confidence, 100);
+  });
+
   test('a search\'s first result on a listing\'s own branch page is a second origin, but never breaks a tie', () => {
     const listing = (subject: string, postcode: string, page: string, placeId: string): ReturnType<typeof record> => record('google-places-api', [
       fact.name('Example Estates Reading'), fact.address({ lines: ['1 Broad St'], town: 'Reading', postcode }), fact.website(page), fact.placeId(placeId),
