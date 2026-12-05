@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-05
+
 ### Changed
 
 - A name-only Google Places search, kept to the business's own site, now keeps a place that has no
@@ -196,6 +198,7 @@ All notable changes to this project are documented here. The format follows
 - A Google Maps `?cid=` link in a site's schema (`hasMap` or `sameAs`) links the site to Google's
   listing for the same place, so they agree even when their phone or address differs.
 
-[Unreleased]: https://github.com/headwalluk/compfinder/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/headwalluk/compfinder/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/headwalluk/compfinder/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/headwalluk/compfinder/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/headwalluk/compfinder/releases/tag/v1.0.0
