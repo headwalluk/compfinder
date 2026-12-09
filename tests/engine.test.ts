@@ -88,6 +88,7 @@ describe('runLookup', () => {
       'web-fetch': 'skipped: excluded',
       'google-places-api': 'ok: ',
       'brave-search-api': 'skipped: disabled in config',
+      'apollo-io': 'not_configured: set COMPFINDER_APOLLO_API_KEY',
     });
     const unconfigured = await lookup([stubProvider('web-fetch')], { variables: {} });
     assert.equal(reportFor(unconfigured.reports, 'brave-search-api')?.status, 'not_configured');

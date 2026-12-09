@@ -83,14 +83,14 @@ provider that can't supply the field is an error.
 
 | Field | Default order |
 |---|---|
-| `name` | web-fetch, google-places-api |
-| `website` | web-fetch, google-places-api, brave-search-api |
-| `address` | google-places-api, web-fetch |
-| `phone` | web-fetch, google-places-api |
+| `name` | web-fetch, google-places-api, apollo-io |
+| `website` | web-fetch, google-places-api, brave-search-api, apollo-io |
+| `address` | google-places-api, web-fetch, apollo-io |
+| `phone` | web-fetch, google-places-api, apollo-io |
 | `email` | web-fetch |
 | `logo` | web-fetch |
 | `place_id` | google-places-api |
-| `socials` | web-fetch |
+| `socials` | web-fetch, apollo-io |
 
 ## Providers
 
@@ -103,6 +103,7 @@ provider off without removing its key.
 | `web-fetch` | none needed | | no |
 | `google-places-api` | `providers.google-places-api.api_key` | `COMPFINDER_GOOGLE_PLACES_API_KEY` | yes |
 | `brave-search-api` | `providers.brave-search-api.api_key` | `COMPFINDER_BRAVE_SEARCH_API_KEY` | yes |
+| `apollo-io` | `providers.apollo-io.api_key` | `COMPFINDER_APOLLO_API_KEY` | yes |
 
 Every provider also has `providers.<name>.enabled`, which defaults to `true`.
 

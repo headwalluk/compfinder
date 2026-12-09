@@ -1,11 +1,11 @@
 import type { FieldName } from '../lookup/fields.js';
 
 /** Built-in providers, in the order they are listed. */
-export const PROVIDER_NAMES = ['web-fetch', 'google-places-api', 'brave-search-api'] as const;
+export const PROVIDER_NAMES = ['web-fetch', 'google-places-api', 'brave-search-api', 'apollo-io'] as const;
 
 export type ProviderName = (typeof PROVIDER_NAMES)[number];
 
-export const PROVIDER_STAGES = ['discover', 'site', 'place'] as const;
+export const PROVIDER_STAGES = ['discover', 'site', 'place', 'enrich'] as const;
 
 export type ProviderStage = (typeof PROVIDER_STAGES)[number];
 
@@ -50,18 +50,27 @@ export const PROVIDER_DECLARATIONS: Readonly<Record<ProviderName, ProviderDeclar
     inputs: ['name', 'postcode', 'address'],
     supplies: ['website'],
   },
+  'apollo-io': {
+    name: 'apollo-io',
+    summary: 'Apollo.io organisation enrichment by domain. Organisations only, never people.',
+    stage: 'enrich',
+    metered: true,
+    credentialVariable: 'COMPFINDER_APOLLO_API_KEY',
+    inputs: ['website'],
+    supplies: ['name', 'website', 'address', 'phone', 'socials'],
+  },
 };
 
 /** Default order in which providers win a field when nothing else settles it; first wins. */
 export const DEFAULT_FIELD_PRIORITY: Readonly<Record<FieldName, readonly ProviderName[]>> = {
-  name: ['web-fetch', 'google-places-api'],
-  website: ['web-fetch', 'google-places-api', 'brave-search-api'],
-  address: ['google-places-api', 'web-fetch'],
-  phone: ['web-fetch', 'google-places-api'],
+  name: ['web-fetch', 'google-places-api', 'apollo-io'],
+  website: ['web-fetch', 'google-places-api', 'brave-search-api', 'apollo-io'],
+  address: ['google-places-api', 'web-fetch', 'apollo-io'],
+  phone: ['web-fetch', 'google-places-api', 'apollo-io'],
   email: ['web-fetch'],
   logo: ['web-fetch'],
   place_id: ['google-places-api'],
-  socials: ['web-fetch'],
+  socials: ['web-fetch', 'apollo-io'],
 };
 
 /** Narrows a string to a ProviderName. */

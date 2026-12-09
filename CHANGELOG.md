@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The `apollo-io` provider: Apollo.io organisation enrichment by the website's domain, one
+  metered call (one Apollo credit) once a website is known. It supplies name, website, phone,
+  address and socials, as an independent source. Organisations only: no people endpoint is
+  called and people in a response are never read. Its address and phone are treated as the head
+  office's. Set `COMPFINDER_APOLLO_API_KEY` or `[providers.apollo-io] api_key`.
+
 ## [1.1.0] - 2026-12-05
 
 ### Changed

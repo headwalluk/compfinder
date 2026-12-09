@@ -18,13 +18,14 @@ compfinder providers list     # which providers are configured; no network calls
 compfinder providers check    # one cheap live call per configured provider, to prove the keys
 ```
 
-There are three providers:
+There are four providers:
 
 | Provider | What it adds | Cost |
 |---|---|---|
 | `web-fetch` | Reads the business's own site: name, address, phone, email, logo, socials | Free |
 | `google-places-api` | Google's listing: place ID, Google's address and phone, and a second, independent source | One metered call per lookup |
 | `brave-search-api` | Finds the website when the record has none | One metered call, only when no website is known |
+| `apollo-io` | Apollo's organisation record: a second, independent source for phone, address and socials | One metered call (one Apollo credit), once a website is known |
 
 Without Google, nothing can confirm what a site says about itself, so most scores stop at 60.
 Without Brave, a record with no website relies on Google to supply one.
@@ -95,11 +96,11 @@ compfinder find --input=leads.jsonl --output=json --no-download \
   a list where many rows share one website (a chain's branches), keep it at 1 or 2, so the site
   sees a few requests at a time rather than a burst. For rows on different sites, 4 is a
   reasonable start.
-- **The budget**: once `--max-metered-calls-total` is spent, Google and Brave are skipped with
+- **The budget**: once `--max-metered-calls-total` is spent, Google, Brave and Apollo are skipped with
   reason `over budget` and `web-fetch` carries on. Re-run those lines later rather than
   treating them as not found.
 - **Re-running is cheap for sites**: pages are cached for an hour, so a re-run within the hour
-  costs no fetches. Google and Brave answers aren't cached, so a re-run costs those calls again.
+  costs no fetches. Google, Brave and Apollo answers aren't cached, so a re-run costs those calls again.
 
 `--input=-` reads the JSONL from stdin.
 

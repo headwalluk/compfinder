@@ -73,14 +73,14 @@
 # Which provider's value is shown when sources disagree and nothing else settles it, and which
 # providers are called first under a budget. Priority never changes a confidence score.
 # Providers you list come first, in your order; the rest follow in the default order shown.
-# name = ["web-fetch", "google-places-api"]
-# website = ["web-fetch", "google-places-api", "brave-search-api"]
-# address = ["google-places-api", "web-fetch"]
-# phone = ["web-fetch", "google-places-api"]
+# name = ["web-fetch", "google-places-api", "apollo-io"]
+# website = ["web-fetch", "google-places-api", "brave-search-api", "apollo-io"]
+# address = ["google-places-api", "web-fetch", "apollo-io"]
+# phone = ["web-fetch", "google-places-api", "apollo-io"]
 # email = ["web-fetch"]
 # logo = ["web-fetch"]
 # place_id = ["google-places-api"]
-# socials = ["web-fetch"]
+# socials = ["web-fetch", "apollo-io"]
 
 # ---- Providers ----
 # A provider with an API key is configured once the key is set. `enabled = false` switches a
@@ -99,5 +99,11 @@
 [providers.brave-search-api]
 # Brave Search API web results. Metered.
 # Env: COMPFINDER_BRAVE_SEARCH_API_KEY.
+# api_key = ""
+# enabled = true
+
+[providers.apollo-io]
+# Apollo.io organisation enrichment. Metered: one credit per lookup. Organisations only, never people.
+# Env: COMPFINDER_APOLLO_API_KEY.
 # api_key = ""
 # enabled = true

@@ -1,5 +1,6 @@
 import type { Config } from '../config.js';
 import type { Provider } from './contract.js';
+import { createApolloProvider } from './apollo-io/index.js';
 import { createBraveSearchProvider } from './brave-search-api/index.js';
 import { createGooglePlacesProvider } from './google-places-api/index.js';
 import { createWebFetchProvider } from './web-fetch/index.js';
@@ -14,5 +15,6 @@ export function builtInProviders(config: Config): Provider[] {
     }),
     createGooglePlacesProvider(),
     createBraveSearchProvider({ directoryHosts: config.discover.directoryHosts }),
+    createApolloProvider(),
   ];
 }

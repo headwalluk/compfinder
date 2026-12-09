@@ -70,6 +70,7 @@ export function record(
   const defaultOrigins: Partial<Record<SourceName, string>> = {
     'web-fetch': 'site:example.com',
     'google-places-api': 'google-business-profile',
+    'apollo-io': 'apollo',
   };
   return {
     source,

@@ -37,7 +37,8 @@ reading:
   "providers": [
     {"name":"web-fetch","status":"ok","reason":null,"detail":null,"cause":null,"calls":1,"cached_calls":0,"metered_calls":0,"metered":false},
     {"name":"google-places-api","status":"ok","reason":null,"detail":null,"cause":null,"calls":1,"cached_calls":0,"metered_calls":1,"metered":true},
-    {"name":"brave-search-api","status":"not_configured","reason":"set COMPFINDER_BRAVE_SEARCH_API_KEY","detail":null,"cause":null,"calls":0,"cached_calls":0,"metered_calls":0,"metered":true}
+    {"name":"brave-search-api","status":"not_configured","reason":"set COMPFINDER_BRAVE_SEARCH_API_KEY","detail":null,"cause":null,"calls":0,"cached_calls":0,"metered_calls":0,"metered":true},
+    {"name":"apollo-io","status":"not_configured","reason":"set COMPFINDER_APOLLO_API_KEY","detail":null,"cause":null,"calls":0,"cached_calls":0,"metered_calls":0,"metered":true}
   ],
   "warnings": [],
   "error": null

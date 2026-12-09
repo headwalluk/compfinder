@@ -83,7 +83,7 @@ describe('compfinder CLI', () => {
     const output = jsonOutput(result.stdout);
     assert.equal(output.ok, true);
     const providers = output.providers as Array<{ name: string; status: string; metered: boolean }>;
-    assert.deepEqual(providers.map((provider) => provider.name), ['web-fetch', 'google-places-api', 'brave-search-api']);
+    assert.deepEqual(providers.map((provider) => provider.name), ['web-fetch', 'google-places-api', 'brave-search-api', 'apollo-io']);
     assert.equal(providers.find((provider) => provider.name === 'google-places-api')?.status, 'configured');
     assert.equal(providers.find((provider) => provider.name === 'brave-search-api')?.status, 'not-configured');
     assert.equal(providers.find((provider) => provider.name === 'web-fetch')?.metered, false);

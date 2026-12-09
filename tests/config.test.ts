@@ -90,7 +90,7 @@ describe('loadConfig', () => {
     assert.equal(config.budgets.meteredCallsPerLookup, 5);
     assert.equal(config.providers['web-fetch'].enabled, true);
     assert.equal(config.providers['google-places-api'].apiKey, null);
-    assert.deepEqual(config.priority.address, ['google-places-api', 'web-fetch']);
+    assert.deepEqual(config.priority.address, ['google-places-api', 'web-fetch', 'apollo-io']);
     assert.deepEqual(config.warnings, []);
   });
 
@@ -170,7 +170,7 @@ describe('loadConfig', () => {
 
   test('a priority list puts the chosen providers first, and rejects providers that cannot supply the field', () => {
     const config = loadConfig(inputs({ fileText: '[priority]\naddress = ["web-fetch"]\n' }));
-    assert.deepEqual(config.priority.address, ['web-fetch', 'google-places-api']);
+    assert.deepEqual(config.priority.address, ['web-fetch', 'google-places-api', 'apollo-io']);
     const problems = problemsFor({ fileText: '[priority]\nlogo = ["brave-search-api", "web-fetch", "web-fetch", "nobody"]\n' });
     assert.equal(problems.length, 3);
     assert.match(problems.join('\n'), /lists brave-search-api, which can't supply logo/);

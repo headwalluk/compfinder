@@ -85,6 +85,8 @@ compfinder looks up organisations, not people.
   returned.
 - A LinkedIn profile under `/in/` belongs to a person. It's counted in `warnings` and never
   returned.
+- `apollo-io` calls only Apollo's organisation enrichment endpoint, never a people endpoint, and
+  reads only an explicit list of organisation fields. Any people in its response are never read.
 
 ## Credentials
 

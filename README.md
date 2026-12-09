@@ -9,12 +9,13 @@ from and a confidence score, so you, or a script or an AI agent calling the tool
 what's good enough to use.
 
 It gathers evidence from built-in providers. `web-fetch` reads the business's own pages and
-needs no key. Google Places and Brave Search each add detail and confidence once you give them
-an API key. compfinder is deterministic: it makes no LLM calls, and the same provider responses
+needs no key. Google Places, Brave Search and Apollo.io each add detail and confidence once you give
+them an API key. compfinder is deterministic: it makes no LLM calls, and the same provider responses
 always give the same answer.
 
 **Status:** 1.0. `web-fetch`, Google Places and Brave Search have all been checked against the
 live services, and the output follows semantic versioning ([docs/output.md](docs/output.md#versioning)).
+Apollo.io is new, and not yet checked against the live service.
 
 ```sh
 npm install -g @headwall/compfinder

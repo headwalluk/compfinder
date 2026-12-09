@@ -17,6 +17,7 @@ an origin, and values from the same origin count once:
 |---|---|
 | Any page on the business's own site | the site |
 | `google-places-api` | Google's business listing |
+| `apollo-io` | Apollo |
 | A search result's URL | the site the result points at |
 | Your own query | never independent |
 
