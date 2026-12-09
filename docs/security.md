@@ -94,8 +94,10 @@ returns no people at all.
   returned.
 - A LinkedIn profile under `/in/` belongs to a person. It's counted in `warnings` and never
   returned.
-- `apollo-io` calls only Apollo's organisation enrichment endpoint, never a people endpoint, and
-  reads only an explicit list of organisation fields. Any people in its response are never read.
+- `apollo-io` reads only explicit lists of organisation and person fields
+  ([providers.md](providers.md#apollo-io)). It calls a people endpoint only at a people depth,
+  never asks for phones or personal emails, and never reads people inside the organisation
+  response.
 
 ## Credentials
 

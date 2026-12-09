@@ -19,9 +19,9 @@ All notable changes to this project are documented here. The format follows
 
 - The `apollo-io` provider: Apollo.io organisation enrichment by the website's domain, one
   metered call (one Apollo credit) once a website is known. It supplies name, website, phone,
-  address and socials, as an independent source. Organisations only: no people endpoint is
-  called and people in a response are never read. Its address and phone are treated as the head
-  office's. Set `COMPFINDER_APOLLO_API_KEY` or `[providers.apollo-io] api_key`.
+  address and socials, as an independent source. People inside the organisation response are
+  never read; people come from Apollo's people endpoints, at a people depth (below). Its address
+  and phone are treated as the head office's. Set `COMPFINDER_APOLLO_API_KEY` or `[providers.apollo-io] api_key`.
 - People: a lookup can return the people of interest at a business (owners, founders,
   directors), each with their own sources and confidence (docs/people.md). How far it goes is
   the new `people` setting, `--people` flag and library `people` option: `none`, `names` (name
