@@ -4,6 +4,7 @@ import path from 'node:path';
 import { parse as parseToml, TomlDate, TomlError } from 'smol-toml';
 import { normaliseCountryCode } from './normalise/country/codes.js';
 import { FIELD_NAMES, type FieldName } from './lookup/fields.js';
+import { isSeniority, PEOPLE_SETTINGS, SENIORITIES, type PeopleSetting, type Seniority } from './lookup/people.js';
 import {
   DEFAULT_FIELD_PRIORITY,
   PROVIDER_DECLARATIONS,
@@ -35,6 +36,12 @@ const DEFAULT_WEB_FETCH_MAX_PAGES = 5;
 const MAX_WEB_FETCH_MAX_PAGES = 20;
 const DEFAULT_UNREADABLE_TEXT_CHARS = 200;
 const MAX_UNREADABLE_TEXT_CHARS = 10_000;
+const DEFAULT_PEOPLE_SETTING: PeopleSetting = 'auto';
+const DEFAULT_APOLLO_MAX_PEOPLE = 5;
+/** Apollo's bulk enrichment takes at most 10 people per call. */
+const MAX_APOLLO_MAX_PEOPLE = 10;
+const DEFAULT_APOLLO_SENIORITIES: readonly Seniority[] = ['owner', 'founder', 'c_suite', 'partner', 'director'];
+const APOLLO_PROVIDER_NAME: ProviderName = 'apollo-io';
 
 /** Permission bits for group and other; a config file holding keys should have none of them. */
 const GROUP_OTHER_PERMISSION_MASK = 0o077;
@@ -68,7 +75,7 @@ export type SettingFlag = (typeof SETTING_FLAGS)[number];
 /** Setting flags given on the command line: a value, or true for a flag without one. */
 export type ConfigOverrides = Partial<Record<SettingFlag, string | true>>;
 
-type SettingKind = 'integer' | 'boolean' | 'choice' | 'country' | 'path' | 'hostList' | 'providerList' | 'secret';
+type SettingKind = 'integer' | 'boolean' | 'choice' | 'choiceList' | 'country' | 'path' | 'hostList' | 'providerList' | 'secret';
 type SettingValue = string | number | boolean | readonly string[];
 
 /** One setting: its TOML key, how it is parsed, and the env variable and flag that override it. */
@@ -107,6 +114,8 @@ export interface Config {
   logLevel: LogLevel;
   cacheDir: string;
   skipSettled: boolean;
+  /** The people setting; a lookup's depth comes from it unless the caller gives one (docs/people.md). */
+  people: PeopleSetting;
   /** False when NO_COLOR is set; the renderer also checks that stdout is a terminal. */
   colour: boolean;
   budgets: { meteredCallsPerLookup: number; meteredCallsPerBatch: number };
@@ -117,6 +126,8 @@ export interface Config {
   /** Full provider order per field: configured providers first, then the defaults. */
   priority: Record<FieldName, ProviderName[]>;
   providers: Record<ProviderName, ProviderSettings>;
+  /** Apollo's people search: how many people to take, and which seniorities count. */
+  apollo: { maxPeople: number; seniorities: Seniority[] };
   settings: SettingReport[];
   /** Problems that don't stop the run, for the caller to log once a logger exists. */
   warnings: string[];
@@ -162,6 +173,7 @@ export function settingSpecs(defaultCacheDirectory: string): SettingSpec[] {
     { key: 'log_level', kind: 'choice', defaultValue: DEFAULT_LOG_LEVEL, env: 'COMPFINDER_LOG_LEVEL', choices: LOG_LEVELS },
     { key: 'cache_dir', kind: 'path', defaultValue: defaultCacheDirectory, env: 'COMPFINDER_CACHE_DIR', flag: 'cache-dir' },
     { key: 'skip_settled', kind: 'boolean', defaultValue: true },
+    { key: 'people', kind: 'choice', defaultValue: DEFAULT_PEOPLE_SETTING, env: 'COMPFINDER_PEOPLE', choices: PEOPLE_SETTINGS },
     {
       key: 'budgets.metered_calls_per_lookup', kind: 'integer', defaultValue: DEFAULT_METERED_CALLS_PER_LOOKUP,
       flag: 'max-metered-calls', minimum: 0, maximum: MAX_METERED_CALLS_PER_LOOKUP,
@@ -196,6 +208,12 @@ export function settingSpecs(defaultCacheDirectory: string): SettingSpec[] {
       specs.push({ key: `providers.${providerName}.api_key`, kind: 'secret', defaultValue: undefined, env: credentialVariable });
     }
     specs.push({ key: `providers.${providerName}.enabled`, kind: 'boolean', defaultValue: true });
+    if (providerName === APOLLO_PROVIDER_NAME) {
+      specs.push(
+        { key: `providers.${providerName}.max_people`, kind: 'integer', defaultValue: DEFAULT_APOLLO_MAX_PEOPLE, minimum: 1, maximum: MAX_APOLLO_MAX_PEOPLE },
+        { key: `providers.${providerName}.seniorities`, kind: 'choiceList', defaultValue: DEFAULT_APOLLO_SENIORITIES, choices: SENIORITIES },
+      );
+    }
   }
   return specs;
 }
@@ -294,6 +312,9 @@ class SettingsReader {
       case 'choice':
         parsed = this.parseChoice(spec, raw, label);
         break;
+      case 'choiceList':
+        parsed = this.parseChoiceList(spec, raw, label);
+        break;
       case 'country':
         parsed = this.parseCountry(raw, label);
         break;
@@ -355,6 +376,28 @@ class SettingsReader {
       this.problems.push(`${label} must be one of ${choices.join(', ')}; got ${describeValue(raw)}.`);
     }
     return matched;
+  }
+
+  /** Reads a non-empty list of the setting's allowed values, recording a problem for any other or repeated one. */
+  private parseChoiceList(spec: SettingSpec, raw: unknown, label: string): string[] | undefined {
+    const choices = spec.choices ?? [];
+    const items = typeof raw === 'string' ? raw.split(',').map((item) => item.trim()).filter((item) => item !== '') : raw;
+    let parsed: string[] | undefined;
+    if (!Array.isArray(items) || items.length === 0) {
+      this.problems.push(`${label} must be a list of one or more of ${choices.join(', ')}; got ${describeValue(raw)}.`);
+    } else {
+      const chosen: string[] = [];
+      for (const item of items) {
+        const matched = choices.find((choice) => choice === item);
+        if (matched === undefined) {
+          this.problems.push(`${label} must contain only ${choices.join(', ')}; got ${describeValue(item)}.`);
+        } else if (!chosen.includes(matched)) {
+          chosen.push(matched);
+        }
+      }
+      parsed = chosen;
+    }
+    return parsed;
   }
 
   /** Reads an ISO 3166-1 alpha-2 country code, upper-cased, recording a problem otherwise. */
@@ -584,6 +627,7 @@ export function loadConfig(inputs: ConfigInputs): Config {
     logLevel: LOG_LEVELS.find((level) => level === valueOf('log_level')) ?? DEFAULT_LOG_LEVEL,
     cacheDir: text('cache_dir'),
     skipSettled: flag('skip_settled'),
+    people: PEOPLE_SETTINGS.find((setting) => setting === valueOf('people')) ?? DEFAULT_PEOPLE_SETTING,
     colour: variables.NO_COLOR === undefined || variables.NO_COLOR === '',
     budgets: {
       meteredCallsPerLookup: integer('budgets.metered_calls_per_lookup'),
@@ -599,6 +643,10 @@ export function loadConfig(inputs: ConfigInputs): Config {
     net: { allowPrivateAddresses: flag('net.allow_private_addresses') },
     priority,
     providers,
+    apollo: {
+      maxPeople: integer(`providers.${APOLLO_PROVIDER_NAME}.max_people`),
+      seniorities: list(`providers.${APOLLO_PROVIDER_NAME}.seniorities`).filter(isSeniority),
+    },
     settings: specs.map((spec) => {
       const entry = resolved.get(spec.key);
       const value: SettingValue | undefined = entry?.value;

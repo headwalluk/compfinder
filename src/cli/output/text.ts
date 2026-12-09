@@ -1,5 +1,5 @@
 import type { PlannedProvider } from '../../lookup/engine.js';
-import type { LookupResult, OutputField } from '../../lookup/result.js';
+import type { LookupResult, OutputField, OutputPerson } from '../../lookup/result.js';
 import { normalisePhone } from '../../normalise/phone.js';
 import { MAX_CONFIDENCE } from '../../scoring/rules.js';
 
@@ -80,6 +80,21 @@ function fieldLines(name: string, field: OutputField, isColour: boolean, country
   return lines;
 }
 
+/** One person's lines: name and title, confidence and sources, then their email and profile. */
+function personLines(person: OutputPerson, index: number, isColour: boolean): string[] {
+  const label = index === 0 ? 'People' : '';
+  const summary = terminalSafe([person.name, person.title].filter((part) => part !== null).join(', '));
+  const lines = [`${INDENT}${label.padEnd(LABEL_WIDTH)}${summary.padEnd(VALUE_WIDTH)}${score(person.confidence, isColour)}  ${person.sources.join(', ')}`];
+  const contact = [
+    person.email === null ? null : `${person.email.address}${person.email.status === null ? '' : ` (${person.email.status})`}`,
+    person.linkedin?.replace(/^https:\/\/(www\.)?/, '') ?? null,
+  ].filter((part) => part !== null);
+  if (contact.length > 0) {
+    lines.push(`${CONTINUATION}${terminalSafe(contact.join(' · '))}`);
+  }
+  return lines;
+}
+
 /** The finger-style summary of one lookup, for people. Not a contract: scripts use --output=json. */
 export function renderLookupText(result: LookupResult, isColour: boolean, heading: string | null = null): string {
   const title = terminalSafe(String(result.fields.name.value ?? result.query.name ?? result.query.url ?? 'Unknown business'));
@@ -90,6 +105,10 @@ export function renderLookupText(result: LookupResult, isColour: boolean, headin
   ];
   for (const [name, field] of Object.entries(result.fields)) {
     lines.push(...fieldLines(name, field, isColour, result.query.country ?? null));
+  }
+  if (result.people.length > 0) {
+    lines.push('');
+    result.people.forEach((person, index) => lines.push(...personLines(person, index, isColour)));
   }
   if (result.identity.candidates.length > 0) {
     lines.push('', `${INDENT}${'Candidates'.padEnd(LABEL_WIDTH)}${result.identity.candidates.length} match equally:`);

@@ -94,6 +94,7 @@ counts as absent) and these options, each matching a `find` flag:
 | `fields` | `--fields` | Only find these fields, e.g. `['phone', 'address']`. Providers that can't add one are skipped, which saves metered calls |
 | `providers` | `--providers` | Use only these providers |
 | `exclude` | `--exclude` | Use every provider but these |
+| `people` | `--people` | How far to go finding people at the business: `'none'`, `'names'` or `'contacts'` (a `PeopleDepth`). Overrides the `people` setting. See [people.md](people.md) |
 | `explain` | `--explain` | Include every piece of evidence in each field, agreeing or not |
 | `noCache` | `--no-cache` | Neither read nor write the response cache |
 | `noDownload` | `--no-download` | Report logo URLs without downloading the images |
@@ -104,6 +105,28 @@ counts as absent) and these options, each matching a `find` flag:
 the lookup could make, without calling anything (`--dry-run`). `finder.checkProviders(only?)` makes
 one cheap call per configured provider, or per provider in `only`, to prove its key
 (`compfinder providers check`).
+
+The people depth can differ per call, so one finder serves a cheap background job and an
+on-demand lookup alike:
+
+```ts
+import { createFinder, PEOPLE_DEPTHS, type PeopleDepth } from '@headwall/compfinder';
+
+const finder = createFinder({ fromEnvironment: true });
+
+// Nightly housekeeping: names, titles and work emails, one Apollo credit per person.
+const result = await finder.find({ url: 'https://example.com/' }, { people: 'contacts' });
+for (const person of result.people) {
+  console.log(person.name, person.title, person.email?.address ?? '', person.confidence);
+}
+
+// A depth from a request or a form: PEOPLE_DEPTHS is the runtime list of valid values.
+function asDepth(value: string): PeopleDepth | undefined {
+  return PEOPLE_DEPTHS.find((depth) => depth === value);
+}
+```
+
+A depth that isn't one of `PEOPLE_DEPTHS` throws a `QueryError` with code `input.bad_value`.
 
 ## Errors
 
@@ -298,11 +321,12 @@ const finder = createFinder({ variables, logger: compfinderLogger() });
 ## Types and the schema
 
 The package ships TypeScript declarations. The main types are `Finder`, `FinderOptions`, `FindOptions`,
-`QueryInput`, `LookupResult` (and its parts `OutputField`, `OutputEvidence` and
-`OutputCandidate`), `ProviderReport` (with its `FailureCause`), `LookupPlan`, `CheckReport`,
+`QueryInput`, `LookupResult` (and its parts `OutputField`, `OutputEvidence`, `OutputCandidate`
+and `OutputPerson`), `PeopleDepth`, `Seniority`, `ProviderReport` (with its `FailureCause`), `LookupPlan`, `CheckReport`,
 `ErrorCode` and `OutputError`. `CallBudget` (made by `createBudget`) shares a metered-call budget
 across lookups.
-`FIELD_NAMES` and `PROVIDER_NAMES` list the fields and providers, and `FAILURE_CAUSES` the fixed
+`FIELD_NAMES` and `PROVIDER_NAMES` list the fields and providers, `PEOPLE_DEPTHS` and `SENIORITIES` the people depths
+and Apollo's seniorities, and `FAILURE_CAUSES` the fixed
 `cause` codes (an HTTP status is `http_NNN` besides).
 
 The JSON Schema for a result is exported too, for checking results you have stored or passed

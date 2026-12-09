@@ -197,6 +197,21 @@ Each profile is scored on its own with the field rules: a schema.org `sameAs` li
 structured, and a link in the page is loose. The `socials` field's confidence is that of its
 best profile.
 
+## People
+
+Each person at the business ([people.md](people.md)) has a confidence of their own. Two sources
+name the same person when their first and last names match, ignoring case and accents.
+Initials aren't guessed: "J. Smith" and "Jane Smith" are two people. A masked name from
+Apollo's search ("Jane S.") joins the one person whose first name and surname initial fit it,
+filling in their seniority, but confirms nothing.
+
+| Rule | Score | When |
+|---|---|---|
+| `person.independent-agreement` | 100 | Two or more independent sources (the site and Apollo) name the same person in full |
+| `person.single-structured` | 60 | One source names the person in full |
+| `person.masked` | 30 | Only Apollo's search names them, with the surname masked, and nothing confirms they work there now |
+| `person.brand-cap` | — | A person is capped at the business's own (brand) confidence: a person is only as sure as the business they work at |
+
 ## Calibration
 
 These numbers were calibrated against batches of real businesses, recorded and replayed as

@@ -38,6 +38,11 @@ export const RULES = {
   'logo.social-image': { score: 40, summary: 'A social sharing image (og:image, twitter:image)' },
   'logo.favicon': { score: 40, summary: 'A favicon' },
   'logo.website-cap': { score: null, summary: 'A logo can\'t be surer than the website it came from' },
+
+  'person.independent-agreement': { score: 100, summary: 'Two or more independent sources name the same person' },
+  'person.single-structured': { score: 60, summary: 'One source names the person in full' },
+  'person.masked': { score: 30, summary: 'Only a search with the surname masked names the person; their employment isn\'t confirmed' },
+  'person.brand-cap': { score: null, summary: 'A person can\'t be surer than the business they work at' },
 } as const satisfies Record<string, { score: number | null; summary: string }>;
 
 export type RuleId = keyof typeof RULES;

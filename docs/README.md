@@ -6,6 +6,7 @@
   default, environment variable overrides, and precedence
 - [Command line](cli.md): every command and option, the output formats, and the exit codes
 - [Providers](providers.md): what each provider reads, needs and costs, and how they run in stages
+- [People](people.md): finding the owners, founders and directors at a business, at what depth and cost
 - [Security](security.md): network behaviour, refused addresses, untrusted content, personal data, credentials
 
 ## For scripts and agents reading the output

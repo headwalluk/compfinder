@@ -15,6 +15,6 @@ export function builtInProviders(config: Config): Provider[] {
     }),
     createGooglePlacesProvider(),
     createBraveSearchProvider({ directoryHosts: config.discover.directoryHosts }),
-    createApolloProvider(),
+    createApolloProvider({ maxPeople: config.apollo.maxPeople, seniorities: config.apollo.seniorities }),
   ];
 }

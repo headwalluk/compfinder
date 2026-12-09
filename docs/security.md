@@ -77,9 +77,18 @@ sequences, so a page can't drive your terminal.
 
 ## Personal data
 
-compfinder looks up organisations, not people.
+compfinder looks up organisations, and the people of interest at them only at the people depth
+you ask for ([people.md](people.md)). Without an `apollo-io` key or a `people` setting, it
+returns no people at all.
 
-- An email address is returned only when it's a role address (`info@`, `lettings@`, or a word
+- At depth `names`, a person is a name and job title. At `contacts`, also their work email (only
+  on the business's own domain) and LinkedIn profile. Phone numbers and personal emails are never
+  asked for, and never returned.
+- People come only from schema.org `Person` markup tied to the business on its own site, and
+  from Apollo's people endpoints. They're never guessed from page text, never cached from
+  Apollo, and never written to logs.
+- Outside a `Person` node, the rules below hold at every depth.
+- An email address in `fields.email` is returned only when it's a role address (`info@`, `lettings@`, or a word
   from the business's name or town, such as `reading@`). Anything else, including
   `firstname.lastname@` and a lone first name like `jane@`, is counted in `warnings` and never
   returned.

@@ -1,3 +1,4 @@
+import type { PeopleDepth, PersonEvidence } from '../../lookup/people.js';
 import type { Evidence, RecordRole, SourceRecord, WebsiteValue } from '../../lookup/types.js';
 import { httpStatusCause, ProviderError } from '../../lookup/errors.js';
 import { comparableName, compareNames, nameTokens } from '../../normalise/name.js';
@@ -10,7 +11,7 @@ import { ROBOTS_PRODUCT_TOKEN } from '../../net/user-agent.js';
 import type { Knowledge, Provider, ProviderContext, Readiness } from '../contract.js';
 import { PROVIDER_DECLARATIONS } from '../declarations.js';
 import { parsePage, type ParsedPage } from './document.js';
-import { blockEvidence, looseEvidence, manifestEvidence, metaEvidence, PAGE_FALLBACK_DETAIL, TITLE_NAME_DETAIL, type Withheld } from './evidence.js';
+import { blockEvidence, blockPeople, looseEvidence, manifestEvidence, metaEvidence, PAGE_FALLBACK_DETAIL, TITLE_NAME_DETAIL, type Withheld } from './evidence.js';
 import { challengeName, isProtected503, isUnreadable, REFUSING_STATUSES, selectPages } from './pages.js';
 import { jsonLdBlocks, microdataBlocks } from './structured.js';
 
@@ -45,6 +46,8 @@ interface PageResult {
   loose: { location: Evidence[]; brand: Evidence[] };
   manifestUrl: string | null;
   isUnreadable: boolean;
+  /** People named in the page's business blocks, read to the lookup's depth. */
+  people: PersonEvidence[];
 }
 
 /** Maps an HTTP client failure to the provider status it means for web-fetch. */
@@ -252,7 +255,7 @@ function withoutPlaceFacts(evidence: readonly Evidence[]): Evidence[] {
 }
 
 /** Extracts everything web-fetch reads from one page. */
-function readPage(page: ParsedPage, countryCode: string, minimumTextChars: number, withheld: Withheld): PageResult {
+function readPage(page: ParsedPage, countryCode: string, minimumTextChars: number, withheld: Withheld, depth: PeopleDepth): PageResult {
   const { blocks } = jsonLdBlocks(page);
   const allBlocks = [...blocks, ...microdataBlocks(page)];
   const locations: PageResult['locations'] = [];
@@ -286,6 +289,7 @@ function readPage(page: ParsedPage, countryCode: string, minimumTextChars: numbe
     loose: looseEvidence(page, countryCode, businessWords, withheld),
     manifestUrl: meta.manifestUrl,
     isUnreadable: isUnreadable(page, allBlocks.length, minimumTextChars),
+    people: allBlocks.flatMap((block) => blockPeople(block, page, depth)),
   };
 }
 
@@ -382,12 +386,12 @@ export function createWebFetchProvider(options: WebFetchOptions): Provider {
       if (redirectedFrom !== null) {
         context.warn(`${website.domain} redirected to ${site}; read ${site} as the business's site.`);
       }
-      const results = [readPage(start, countryCode, options.unreadableTextChars, withheld)];
+      const results = [readPage(start, countryCode, options.unreadableTextChars, withheld, knowledge.people)];
       for (const url of selectPages(start, site, options.maxPages - 1)) {
         if (!results.some((result) => answersQuery(result, knowledge)) && await robotsRefusal(new URL(url)) === null) {
           const page = await fetchPage(url, false, site, context, robotsRefusal);
           if (page !== null) {
-            results.push(readPage(page, countryCode, options.unreadableTextChars, withheld));
+            results.push(readPage(page, countryCode, options.unreadableTextChars, withheld, knowledge.people));
           }
         }
       }
@@ -500,9 +504,11 @@ export function createWebFetchProvider(options: WebFetchOptions): Provider {
           context.logger.warn(`Couldn't read the web app manifest: ${error.message}`);
         }
       }
-      if (brand.length > 0) {
+      const people = readable.flatMap((result) => result.people);
+      if (brand.length > 0 || people.length > 0) {
         records.push({
           source: 'web-fetch', origin, subject: `${start.url}#brand`, scope: 'brand', role: 'unknown', evidence: brand,
+          ...(people.length === 0 ? {} : { people }),
           ...(listedPages.length === 0 ? {} : { listedPages }), ...(isPageMoved ? { movedTo: start.url } : {}),
         });
       }

@@ -25,7 +25,7 @@ There are four providers:
 | `web-fetch` | Reads the business's own site: name, address, phone, email, logo, socials | Free |
 | `google-places-api` | Google's listing: place ID, Google's address and phone, and a second, independent source | One metered call per lookup |
 | `brave-search-api` | Finds the website when the record has none | One metered call, only when no website is known |
-| `apollo-io` | Apollo's organisation record: a second, independent source for phone, address and socials | One metered call (one Apollo credit), once a website is known |
+| `apollo-io` | Apollo's organisation record: a second, independent source for phone, address and socials. With a people depth, the business's senior people ([people.md](people.md)) | One metered call (one Apollo credit), once a website is known. People add a free search, and at `contacts` one more call at a credit per person |
 
 Without Google, nothing can confirm what a site says about itself, so most scores stop at 60.
 Without Brave, a record with no website relies on Google to supply one.
@@ -198,9 +198,11 @@ For a list of branches that share one website:
 ## What compfinder won't do
 
 - **Guess.** A value nothing supports isn't returned, and an unconfirmed one is scored low.
-- **Return people's details.** Email addresses that look personal (`jane.smith@…`) and
-  people's social profiles (LinkedIn `/in/` pages) are seen and withheld. A warning counts them.
-  Role addresses such as `info@`, `hello@` and `sales@` are returned.
+- **Return people's details you didn't ask for.** People come back only in `people`, at the
+  depth set by `people` or `--people` ([people.md](people.md)), and `query.people` says which
+  depth ran. Elsewhere, email addresses that look personal (`jane.smith@…`) and people's social
+  profiles (LinkedIn `/in/` pages) are seen and withheld, and a warning counts them. Role
+  addresses such as `info@`, `hello@` and `sales@` are returned in `fields.email`.
 - **Get past bot protection** or log in anywhere. It identifies itself, follows `robots.txt`,
   and reads at most a few pages per site.
 - **Fetch private or local addresses.** A URL that resolves to one is refused. See

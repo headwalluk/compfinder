@@ -1,0 +1,19 @@
+{
+  "status": "success",
+  "credits_consumed": 2,
+  "matches": [
+    {
+      "id": "p1", "first_name": "Jane", "last_name": "Smith", "name": "Jane Smith", "title": "Founder & CEO", "seniority": "founder",
+      "linkedin_url": "http://www.linkedin.com/in/jane-smith-example", "email": "jane.smith@example.org", "email_status": "verified",
+      "personal_emails": ["jane.private@gmail.com"],
+      "organization_id": "org-example", "organization": { "id": "org-example", "primary_domain": "example.org" },
+      "contact": { "phone_numbers": [{ "raw_number": "07700 900123", "sanitized_number": "+447700900123", "type": "mobile" }] }
+    },
+    {
+      "id": "p2", "first_name": "Sam", "last_name": "Jones", "name": "Sam Jones", "title": "Sales Director", "seniority": "director",
+      "email": "sam@newemployer.example", "email_status": "verified",
+      "organization_id": "org-other", "organization": { "id": "org-other", "primary_domain": "newemployer.example" }
+    },
+    null
+  ]
+}

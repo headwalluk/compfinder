@@ -111,6 +111,12 @@ describe('compfinder find', () => {
     assert.equal((JSON.parse(result.stdout) as { error: { code: string } }).error.code, 'input.no_query');
   });
 
+  test('--people takes only a depth this version has: phones is a usage error', () => {
+    const result = runCli(['find', '--url=https://example.com/', '--people=phones', '--output=json'], { HOME: makeTemporaryHome() });
+    assert.equal(result.exitCode, 2);
+    assert.match(result.stdout, /--people must be one of none, names, contacts; got \\"phones\\"/);
+  });
+
   test('every bad input is listed at once, with input.bad_value', () => {
     const result = runCli(['find', '--postcode=nowhere', '--url=ftp://x', '--fields=logo,colour', '--output=json'], { HOME: makeTemporaryHome() });
     assert.equal(result.exitCode, 2);
@@ -155,9 +161,10 @@ describe('CSV cells', () => {
   });
 
   test('the column list is pinned: changing it is a schema version change (docs/output.md)', () => {
-    assert.equal(CSV_COLUMNS.length, 35);
+    assert.equal(CSV_COLUMNS.length, 42);
     assert.equal(CSV_COLUMNS[0], 'id');
-    assert.equal(CSV_COLUMNS[CSV_COLUMNS.length - 1], 'business_status');
+    assert.equal(CSV_COLUMNS[34], 'business_status', 'the 1.0 columns keep their places');
+    assert.equal(CSV_COLUMNS[CSV_COLUMNS.length - 1], 'person_confidence');
   });
 });
 
@@ -175,7 +182,7 @@ describe('text output', () => {
     };
     const result = {
       query: { name: 'Example Estates', url: null, country: 'GB' }, identity: { confidence: 60, candidates: [] },
-      fields: { name: { ...phone, value: 'Example Estates', conflicts: [], evidence: [] }, phone }, providers: [], warnings: [], error: null,
+      fields: { name: { ...phone, value: 'Example Estates', conflicts: [], evidence: [] }, phone }, people: [], providers: [], warnings: [], error: null,
     } as unknown as LookupResult;
     const text = renderLookupText(result, false);
     assert.match(text, /≠ 01254 916276 {2}\(\+441254916276\) \(web-fetch\)/);

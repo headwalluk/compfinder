@@ -8,7 +8,8 @@ House style: the headwall-node-ts skill.
 
 A deterministic, read-only command-line tool. Given a few facts about a business (a name, a
 web address, a postcode), it returns the business's website, address, phone, email, logo, socials
-and Google place ID. Every value comes with its sources and a confidence score. Evidence
+and Google place ID, and at a chosen depth the people of interest there (docs/people.md). Every
+value comes with its sources and a confidence score. Evidence
 comes from built-in providers: `web-fetch` (no key needed), `google-places-api`,
 `brave-search-api` and `apollo-io`. The tool makes no LLM calls. It's published as
 `@headwall/compfinder` under the MIT licence, and the command is `compfinder`.

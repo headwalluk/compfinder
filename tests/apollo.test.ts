@@ -30,10 +30,10 @@ function json(file: string, status = 200): FixtureResponse {
   return { status, file, headers: { 'content-type': 'application/json' } };
 }
 
-/** Runs a lookup with Apollo (and optionally Google) configured, against fixtures. */
+/** Runs a lookup with Apollo (and optionally Google) configured, against fixtures; people are off unless the variables set them. */
 async function find(input: QueryInput, routes: Record<string, FixtureRoute>, variables: Record<string, string>): Promise<{ result: LookupResult; transport: FixtureTransport }> {
   const transport = fixtureTransport(routes);
-  const config = testConfig({ variables });
+  const config = testConfig({ variables: { COMPFINDER_PEOPLE: 'none', ...variables } });
   const outcome = await runLookup({ query: makeQuery(input), providers: builtInProviders(config), config, logger: quietLogger, transport, isDownloadSkipped: true });
   return { result: buildResult(outcome, { isExplain: true }), transport };
 }

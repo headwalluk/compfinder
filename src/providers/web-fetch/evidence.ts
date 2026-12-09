@@ -1,3 +1,4 @@
+import { linkedinProfile, reachesDepth, splitName, type PeopleDepth, type PersonEvidence } from '../../lookup/people.js';
 import type { AddressValue, Evidence, EvidenceQuality, LogoSource, LogoKind } from '../../lookup/types.js';
 import { countryRules } from '../../normalise/country/index.js';
 import { classifyEmail, normaliseEmail } from '../../normalise/email.js';
@@ -197,6 +198,34 @@ export function blockEvidence(block: BusinessBlock, page: ParsedPage, countryCod
   }
   const mapsCids = [...new Set([...allTexts(properties.hasMap), ...allTexts(properties.sameAs)].map(mapsCid).filter((cid) => cid !== null))];
   return { location, brand, isLocalBusiness: block.isLocalBusiness, hasAddress: address !== null, mapsCids };
+}
+
+/** The people a business block names, read to the lookup's depth: name and title, and at contacts their email and LinkedIn. */
+export function blockPeople(block: BusinessBlock, page: ParsedPage, depth: PeopleDepth): PersonEvidence[] {
+  const people: PersonEvidence[] = [];
+  const detail = `Person in ${block.types[0] ?? 'Organization'} ${block.syntax === 'json-ld' ? 'JSON-LD' : 'microdata'}`;
+  for (const node of depth === 'none' ? [] : block.people) {
+    const given = firstText(node.givenName, 'name');
+    const family = firstText(node.familyName, 'name');
+    const written = firstText(node.name, 'name');
+    const parts = given !== null && family !== null ? { firstName: given, lastName: family } : written === null ? null : splitName(written);
+    if (parts !== null) {
+      const isContacts = reachesDepth(depth, 'contacts');
+      const rawEmail = isContacts ? firstText(node.email, 'identifier') : null;
+      const address = rawEmail === null ? null : normaliseEmail(rawEmail);
+      const linkedin = isContacts ? [...allTexts(node.sameAs), ...allTexts(node.url)].map(linkedinProfile).find((profile) => profile !== null) ?? null : null;
+      people.push({
+        ...parts,
+        lastInitial: null,
+        title: firstText(node.jobTitle, 'name'),
+        seniority: null,
+        email: address === null ? null : { address, status: null },
+        linkedin,
+        reference: { url: page.url, detail },
+      });
+    }
+  }
+  return people;
 }
 
 /** The pixel width declared in a sizes attribute such as "192x192", the largest when there are several. */

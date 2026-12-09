@@ -4,7 +4,8 @@
 
 compfinder is a command-line tool that takes a few facts about a business (a name, a web
 address, a postcode) and finds out what it can about it: its website, address, phone number,
-email, logo, social profiles and Google place ID. Every value comes with the sources it came
+email, logo, social profiles and Google place ID, and, if you ask, the people of interest there
+(owners, founders, directors). Every value comes with the sources it came
 from and a confidence score, so you, or a script or an AI agent calling the tool, can decide
 what's good enough to use.
 
@@ -15,7 +16,7 @@ always give the same answer.
 
 **Status:** 1.0. `web-fetch`, Google Places and Brave Search have all been checked against the
 live services, and the output follows semantic versioning ([docs/output.md](docs/output.md#versioning)).
-Apollo.io is new, and not yet checked against the live service.
+Apollo.io and people ([docs/people.md](docs/people.md)) are new, and not yet checked against the live service.
 
 ```sh
 npm install -g @headwall/compfinder

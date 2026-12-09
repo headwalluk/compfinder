@@ -4,6 +4,7 @@ import type { ProviderName } from '../providers/declarations.js';
 import { scoreField, scoreLogo, scoreSocials, type FieldContext, type FieldResult } from './fields.js';
 import { queryHasLocation, resolveIdentity, type IdentityResult } from './identity.js';
 import { linkCandidates } from './link.js';
+import { scorePeople, type PersonResult } from './people.js';
 import { recordSite } from './evidence.js';
 import { isSameSite } from '../normalise/url.js';
 
@@ -12,6 +13,8 @@ export type FieldResults = { [Field in FieldName]: FieldResult<Field> };
 export interface ScoreResult {
   identity: IdentityResult;
   fields: FieldResults;
+  /** People named at the business, most senior first. */
+  people: PersonResult[];
   warnings: string[];
 }
 
@@ -56,5 +59,6 @@ export function scoreLookup(
     place_id: scoreField('place_id', fieldRecords, context),
     socials: scoreSocials(fieldRecords, context),
   };
-  return { identity, fields, warnings: [...identity.warnings] };
+  const people = scorePeople(fieldRecords, identity, website.value?.domain ?? null);
+  return { identity, fields, people, warnings: [...identity.warnings] };
 }

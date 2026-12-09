@@ -61,6 +61,7 @@ An API key that's set but empty is an error too. Remove the key to leave a provi
 | `log_level` | `"info"` | `COMPFINDER_LOG_LEVEL` | | `warn`, `info` or `debug`. Errors are always written. Logs go to stderr |
 | `cache_dir` | `${XDG_CACHE_HOME:-~/.cache}/compfinder` | `COMPFINDER_CACHE_DIR` | `--cache-dir` | Where the logo and response caches live. Safe to delete at any time |
 | `skip_settled` | `true` | | | Skip a metered provider when every field it could supply is already at confidence 100 |
+| `people` | `"auto"` | `COMPFINDER_PEOPLE` | `--people` on `find` | How far to go finding people at the business: `none`, `names` or `contacts`, each including the one before. `auto` means `names` when `apollo-io` is configured, `none` otherwise. See [people.md](people.md) |
 | `budgets.metered_calls_per_lookup` | `5` | | `--max-metered-calls` | Most metered provider calls one lookup may make, 0 to 100. `0` means free providers only |
 | `budgets.metered_calls_per_batch` | `0` | | `--max-metered-calls-total` | Most metered calls a whole `find --input` batch may make, 0 to 1000000. `0` means no limit. The library doesn't use it: pass a `budget` instead ([library.md](library.md)) |
 | `timeouts.request_ms` | `10000` | | | Longest a single request may take, 1000 to 120000 ms |
@@ -106,6 +107,13 @@ provider off without removing its key.
 | `apollo-io` | `providers.apollo-io.api_key` | `COMPFINDER_APOLLO_API_KEY` | yes |
 
 Every provider also has `providers.<name>.enabled`, which defaults to `true`.
+
+`apollo-io` has two more, for finding people ([people.md](people.md)):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `providers.apollo-io.max_people` | `5` | Most people to look up per business, 1 to 10. At `contacts`, each costs up to one Apollo credit |
+| `providers.apollo-io.seniorities` | `["owner", "founder", "c_suite", "partner", "director"]` | Which of Apollo's seniorities count as people of interest: any of `owner`, `founder`, `c_suite`, `partner`, `vp`, `head`, `director`, `manager`, `senior`, `entry`, `intern` |
 
 ```toml
 [providers.google-places-api]

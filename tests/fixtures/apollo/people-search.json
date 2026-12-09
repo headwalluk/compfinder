@@ -1,0 +1,8 @@
+{
+  "total_entries": 3,
+  "people": [
+    { "id": "p1", "first_name": "Jane", "last_name_obfuscated": "Sm***h", "title": "Founder", "has_email": true, "has_direct_phone": "Yes" },
+    { "id": "p2", "first_name": "Sam", "last_name_obfuscated": "Jo***s", "title": "Sales Director", "has_email": true },
+    { "id": "p3", "first_name": "Robin", "last_name_obfuscated": "Ha***e", "title": "Director", "has_email": false }
+  ]
+}

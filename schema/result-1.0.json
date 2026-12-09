@@ -20,7 +20,8 @@
         "postcode": { "type": ["string", "null"] },
         "phone": { "type": ["string", "null"] },
         "place_id": { "type": ["string", "null"] },
-        "country": { "type": "string", "pattern": "^[A-Z]{2}$" }
+        "country": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "people": { "description": "The people depth the lookup ran at. Since 1.1.", "enum": ["none", "names", "contacts"] }
       }
     },
     "identity": {
@@ -101,6 +102,44 @@
                   "confidence": { "$ref": "#/$defs/confidence" }
                 }
               }
+            }
+          }
+        }
+      }
+    },
+    "people": {
+      "description": "People at the business, most senior first. Since 1.1; empty when the people depth is none.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "first_name", "last_name", "title", "seniority", "email", "linkedin", "confidence", "sources", "rules", "reasons"],
+        "properties": {
+          "name": { "type": "string" },
+          "first_name": { "type": "string" },
+          "last_name": { "type": ["string", "null"] },
+          "title": { "type": ["string", "null"] },
+          "seniority": { "type": ["string", "null"] },
+          "email": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "required": ["address", "status"],
+                "properties": { "address": { "type": "string" }, "status": { "type": ["string", "null"] } }
+              }
+            ]
+          },
+          "linkedin": { "type": ["string", "null"] },
+          "confidence": { "$ref": "#/$defs/confidence" },
+          "sources": { "$ref": "#/$defs/sources" },
+          "rules": { "$ref": "#/$defs/strings" },
+          "reasons": { "$ref": "#/$defs/strings" },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["source", "name", "title", "email", "linkedin", "reference"],
+              "properties": { "source": { "type": "string" }, "name": { "type": "string" } }
             }
           }
         }

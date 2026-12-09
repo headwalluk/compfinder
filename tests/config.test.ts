@@ -158,6 +158,21 @@ describe('loadConfig', () => {
     assert.doesNotMatch(JSON.stringify(config.settings), new RegExp(TEST_API_KEY));
   });
 
+  test('people settings: a depth, Apollo\'s seniorities and max_people are checked, every problem at once', () => {
+    const config = loadConfig(inputs({ fileText: 'people = "contacts"\n[providers.apollo-io]\nmax_people = 3\nseniorities = ["owner", "vp", "owner"]\n' }));
+    assert.equal(config.people, 'contacts');
+    assert.deepEqual(config.apollo, { maxPeople: 3, seniorities: ['owner', 'vp'] });
+    assert.equal(loadConfig(inputs({})).people, 'auto');
+    const problems = problemsFor({
+      variables: { COMPFINDER_PEOPLE: 'phones' },
+      fileText: '[providers.apollo-io]\nmax_people = 11\nseniorities = ["boss"]\n',
+    });
+    assert.equal(problems.length, 3);
+    assert.match(problems.join('\n'), /COMPFINDER_PEOPLE must be one of auto, none, names, contacts/);
+    assert.match(problems.join('\n'), /max_people must be a whole number from 1 to 10/);
+    assert.match(problems.join('\n'), /seniorities must contain only owner, .*; got "boss"/);
+  });
+
   test('an API key that is set but empty is a problem, not a silent fallback', () => {
     const problems = problemsFor({
       variables: { COMPFINDER_BRAVE_SEARCH_API_KEY: '' },

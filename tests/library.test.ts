@@ -50,7 +50,7 @@ describe('library: createFinder', () => {
   test('find returns the same result the CLI prints as JSON', async () => {
     const finder = testFinder();
     const result = await finder.find({ name: 'Example Estates', url: `${baseUrl}/branches/reading/` }, { noDownload: true });
-    assert.equal(result.schema_version, '1.0');
+    assert.equal(result.schema_version, '1.1');
     assert.equal(result.identity.confidence, 100);
     assert.equal(result.fields.phone.value, '+441184960000');
     assert.equal(result.error, null);
@@ -62,6 +62,14 @@ describe('library: createFinder', () => {
     assert.throws(() => finder.plan({ url: 'not a url at all', phone: 'abc' }), (error: unknown) => (
       error instanceof QueryError && error.code === 'input.bad_value' && error.problems.length === 2
     ));
+  });
+
+  test('a people depth that isn\'t one of PEOPLE_DEPTHS is a QueryError', () => {
+    const finder = testFinder();
+    assert.throws(() => finder.plan({ url: 'https://example.com/' }, { people: 'phones' as never }), (error: unknown) => (
+      error instanceof QueryError && error.code === 'input.bad_value' && /people must be one of none, names, contacts/.test(error.message)
+    ));
+    assert.doesNotThrow(() => finder.plan({ url: 'https://example.com/' }, { people: 'contacts' }));
   });
 
   test('untyped input, such as a JSON request body, is checked: unknown keys and non-strings are QueryErrors', () => {

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { RULE_IDS, type RuleId } from '../src/scoring/rules.js';
+import type { PersonEvidence } from '../src/lookup/people.js';
+import type { SourceRecord } from '../src/lookup/types.js';
 import { fact, record, score } from './helpers/records.js';
 
 const PHONE = '0118 496 0000';
@@ -632,6 +634,74 @@ describe('field values', () => {
 });
 
 // Runs last: tests in a file run in order, so every rule test above has marked its rules.
+describe('people', () => {
+  /** A person as a source names them; a null last name is masked, as Apollo's search gives it. */
+  const person = (firstName: string, lastName: string | null, extra: Partial<PersonEvidence> = {}): PersonEvidence => ({
+    firstName, lastName, lastInitial: lastName === null ? 'S' : null, title: null, seniority: null, email: null, linkedin: null,
+    reference: { detail: 'test' }, ...extra,
+  });
+  const siteBrand = (people: PersonEvidence[]): SourceRecord => ({
+    ...record('web-fetch', [fact.name('Example Estates'), fact.website('https://example.com/')], { scope: 'brand', subject: 'site-brand' }), people,
+  });
+  const apollo = (people: PersonEvidence[]): SourceRecord => ({
+    ...record('apollo-io', [fact.name('Example Estates'), fact.website('https://example.com/')], { scope: 'brand', role: 'head-office', subject: 'apollo' }), people,
+  });
+  const branchQuery = { name: 'Example Estates', url: 'https://example.com/branches/reading/' };
+
+  test('the site and Apollo naming the same person agree: 100, with the details merged', () => {
+    const result = score(branchQuery, [siteBranch, googleBranch,
+      siteBrand([person('Jane', 'Smith', { title: 'Managing Director', email: { address: 'jane@example.com', status: null } })]),
+      apollo([person('Jane', 'Smith', { title: 'MD', seniority: 'director', linkedin: 'https://www.linkedin.com/in/jane', email: { address: 'jane@example.com', status: 'verified' } })]),
+    ]);
+    const [jane] = result.people;
+    expectRules(jane?.rules ?? [], ['person.independent-agreement']);
+    assert.equal(jane?.confidence, 100);
+    assert.equal(jane?.name, 'Jane Smith');
+    assert.equal(jane?.title, 'Managing Director', 'the site\'s own words first');
+    assert.equal(jane?.seniority, 'director');
+    assert.equal(jane?.linkedin, 'https://www.linkedin.com/in/jane');
+    assert.deepEqual(jane?.sources, ['web-fetch', 'apollo-io']);
+  });
+
+  test('one source naming someone in full is 60', () => {
+    const result = score(branchQuery, [siteBranch, googleBranch, siteBrand([person('Jane', 'Smith')])]);
+    expectRules(result.people[0]?.rules ?? [], ['person.single-structured']);
+    assert.equal(result.people[0]?.confidence, 60);
+  });
+
+  test('a masked name from Apollo\'s search alone is 30; one that fits a full name joins it', () => {
+    const alone = score(branchQuery, [siteBranch, googleBranch, apollo([person('Jane', null)])]);
+    expectRules(alone.people[0]?.rules ?? [], ['person.masked']);
+    assert.equal(alone.people[0]?.name, 'Jane S.');
+    assert.equal(alone.people[0]?.lastName, null);
+    const joined = score(branchQuery, [siteBranch, googleBranch, siteBrand([person('Jane', 'Smith')]), apollo([person('Jane', null, { seniority: 'owner' })])]);
+    assert.equal(joined.people.length, 1);
+    assert.equal(joined.people[0]?.name, 'Jane Smith');
+    assert.equal(joined.people[0]?.confidence, 60, 'a masked name confirms nothing');
+    assert.equal(joined.people[0]?.seniority, 'owner');
+  });
+
+  test('a person can\'t be surer than the business: capped at its confidence', () => {
+    const loosePlace = record('web-fetch', [fact.name('Example Estates', 'loose'), fact.phone(PHONE, 'loose')]);
+    const siteWithPeople = { ...record('web-fetch', [fact.website('https://example.com/')], { scope: 'brand', subject: 'site-brand' }), people: [person('Jane', 'Smith')] };
+    const apolloPeopleOnly = { ...record('apollo-io', [], { scope: 'brand', subject: 'apollo' }), people: [person('Jane', 'Smith')] };
+    const result = score({ name: 'Example Estates' }, [loosePlace, siteWithPeople, apolloPeopleOnly]);
+    assert.ok(result.identity.brandConfidence < 100);
+    expectRules(result.people[0]?.rules ?? [], ['person.independent-agreement', 'person.brand-cap']);
+    assert.equal(result.people[0]?.confidence, result.identity.brandConfidence);
+  });
+
+  test('an email off the business\'s domain is dropped, and people are listed most senior first', () => {
+    const result = score(branchQuery, [siteBranch, googleBranch, apollo([
+      person('Sam', 'Jones', { seniority: 'director', email: { address: 'sam@gmail.com', status: 'verified' } }),
+      person('Jane', 'Smith', { seniority: 'owner', email: { address: 'jane@example.com', status: 'verified' } }),
+    ])]);
+    assert.deepEqual(result.people.map((entry) => entry.name), ['Jane Smith', 'Sam Jones']);
+    assert.equal(result.people[1]?.email, null);
+    assert.deepEqual(result.people[0]?.email, { address: 'jane@example.com', status: 'verified' });
+  });
+});
+
 test('every rule in rules.ts has a test', () => {
   assert.deepEqual(RULE_IDS.filter((rule) => !covered.has(rule)), []);
 });

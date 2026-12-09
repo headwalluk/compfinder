@@ -1,5 +1,6 @@
 import { runLookup, planLookup, type LookupRequest } from '../../lookup/engine.js';
 import { FIELD_NAMES, isFieldName, type FieldName } from '../../lookup/fields.js';
+import { isPeopleDepth, PEOPLE_DEPTHS, type PeopleDepth } from '../../lookup/people.js';
 import { normaliseQuery, type QueryInput } from '../../lookup/query.js';
 import { buildResult } from '../../lookup/result.js';
 import { ERROR_CODES, outputError } from '../../messages/error-codes.js';
@@ -12,7 +13,7 @@ import { stringFlag, booleanFlag, type ParsedArgs } from '../args.js';
 import type { Command, CommandResult, OutputFormat } from '../command.js';
 import type { Logger } from '../../logger.js';
 import { ExitCode } from '../exit-codes.js';
-import { csvHeader, csvRow, UTF8_BOM } from '../output/csv.js';
+import { csvHeader, csvRows, UTF8_BOM } from '../output/csv.js';
 import { renderLookupText, renderPlanText } from '../output/text.js';
 
 /** File errors that mean the batch input can't be read: a usage problem, not a crash. */
@@ -29,8 +30,8 @@ function listFlag(args: ParsedArgs, name: string): string[] | undefined {
   return value === undefined ? undefined : value.split(',').map((item) => item.trim()).filter((item) => item !== '');
 }
 
-/** Reads --fields, --providers and --exclude, listing every problem. */
-function selectionFlags(args: ParsedArgs): { fields?: FieldName[]; only?: ProviderName[]; exclude?: ProviderName[]; problems: string[] } {
+/** Reads --fields, --providers, --exclude and --people, listing every problem. */
+function selectionFlags(args: ParsedArgs): { fields?: FieldName[]; only?: ProviderName[]; exclude?: ProviderName[]; people?: PeopleDepth; problems: string[] } {
   const problems: string[] = [];
   const fields = listFlag(args, 'fields');
   const only = listFlag(args, 'providers');
@@ -48,7 +49,12 @@ function selectionFlags(args: ParsedArgs): { fields?: FieldName[]; only?: Provid
   if (only !== undefined && exclude !== undefined) {
     problems.push('Use --providers or --exclude, not both.');
   }
+  const people = stringFlag(args, 'people');
+  if (people !== undefined && !isPeopleDepth(people)) {
+    problems.push(`--people must be one of ${PEOPLE_DEPTHS.join(', ')}; got "${people}".`);
+  }
   return {
+    ...(isPeopleDepth(people) ? { people } : {}),
     ...(fields === undefined ? {} : { fields: fields.filter(isFieldName) }),
     ...(only === undefined ? {} : { only: only.filter(isProviderName) }),
     ...(exclude === undefined ? {} : { exclude: exclude.filter(isProviderName) }),
@@ -60,13 +66,13 @@ export const findCommand: Command = {
   path: ['find'],
   summary: 'Look up a business: its website, address, phone, email, logo, socials and place ID, with confidence.',
   usage: 'compfinder find ["Business name"] [--url=URL] [--address=TEXT] [--postcode=CODE] [--phone=NUMBER] [--place-id=ID] '
-    + '[--country=CC] [--fields=a,b] [--providers=a,b | --exclude=a,b] [--max-metered-calls=N] [--dry-run] [--explain] '
+    + '[--country=CC] [--fields=a,b] [--providers=a,b | --exclude=a,b] [--people=none|names|contacts] [--max-metered-calls=N] [--dry-run] [--explain] '
     + '[--no-download] [--no-cache] [--cache-dir=DIR] '
     + '| compfinder find --input=FILE|- [--concurrency=N] [--max-metered-calls-total=N] [options] '
     + '[--output=text|json|csv]',
   maxArguments: 1,
   flags: [
-    'url', 'address', 'postcode', 'phone', 'place-id', 'country', 'fields', 'providers', 'exclude',
+    'url', 'address', 'postcode', 'phone', 'place-id', 'country', 'fields', 'providers', 'exclude', 'people',
     'max-metered-calls', 'max-metered-calls-total', 'dry-run', 'explain', 'cache-dir', 'no-cache', 'no-download',
     'allow-private-addresses', 'input', 'concurrency',
   ],
@@ -118,6 +124,7 @@ async function findBatch({ args, config, output, logger, colour, write }: Parame
         ...(selection.fields === undefined ? {} : { fields: selection.fields }),
         ...(selection.only === undefined ? {} : { only: selection.only }),
         ...(selection.exclude === undefined ? {} : { exclude: selection.exclude }),
+        ...(selection.people === undefined ? {} : { people: selection.people }),
       });
       const calls = booleanFlag(args, 'dry-run') ? `at most ${summary.meteredCalls}` : String(summary.meteredCalls);
       logger.info(`Batch: ${summary.lines} lines, ${summary.errors} with errors, ${calls} metered calls.`);
@@ -139,7 +146,7 @@ async function lookupOne(request: LookupRequest, options: { output: OutputFormat
   try {
     const lookup = buildResult(await runLookup(request), { isExplain: options.isExplain });
     const exitCode = lookup.error === null ? ExitCode.success : ERROR_CODES[lookup.error.code].exitCode;
-    const text = options.output === 'csv' ? `${UTF8_BOM}${csvHeader()}${csvRow(lookup, null)}` : renderLookupText(lookup, options.colour);
+    const text = options.output === 'csv' ? `${UTF8_BOM}${csvHeader()}${csvRows(lookup, null)}` : renderLookupText(lookup, options.colour);
     result = { exitCode, data: { ...lookup }, text };
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
@@ -188,6 +195,7 @@ async function findOne({ args, config, output, logger, colour }: Parameters<Comm
       ...(selection.fields === undefined ? {} : { fields: selection.fields }),
       ...(selection.only === undefined ? {} : { only: selection.only }),
       ...(selection.exclude === undefined ? {} : { exclude: selection.exclude }),
+      ...(selection.people === undefined ? {} : { people: selection.people }),
     };
     if (booleanFlag(args, 'dry-run')) {
       const plan = planLookup(request);

@@ -4,6 +4,7 @@ import type { FieldName } from '../lookup/fields.js';
 import type { FieldValues, Query, SourceRecord } from '../lookup/types.js';
 import type { Logger } from '../logger.js';
 import type { HttpClient } from '../net/http-client.js';
+import type { PeopleDepth } from '../lookup/people.js';
 import type { ProviderDeclaration } from './declarations.js';
 
 /** What the engine knows when a provider is about to run: the query and the best value of each field so far. */
@@ -12,6 +13,8 @@ export interface Knowledge {
   fields: { [Field in Exclude<FieldName, 'socials'>]?: FieldValues[Field] };
   /** Fields already at confidence 100. */
   settled: ReadonlySet<FieldName>;
+  /** How far to go finding people at the business. */
+  people: PeopleDepth;
 }
 
 export type Readiness =

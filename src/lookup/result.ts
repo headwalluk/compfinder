@@ -2,14 +2,16 @@ import { FAILURE_STATUSES } from './errors.js';
 import { outputError, type OutputError } from '../messages/error-codes.js';
 import type { CandidateAssessment } from '../scoring/identity.js';
 import type { FieldResult } from '../scoring/fields.js';
+import type { PersonResult } from '../scoring/people.js';
 import type { RuleId } from '../scoring/rules.js';
 import { fieldItems } from '../scoring/evidence.js';
 import type { LookupOutcome, ProviderReport } from './engine.js';
 import { FIELD_NAMES, type FieldName } from './fields.js';
+import { displayName } from './people.js';
 import type { AddressValue, BusinessStatus, FieldValues, SourceName } from './types.js';
 
 /** The output contract's version (semver): docs/output.md. */
-export const SCHEMA_VERSION = '1.0';
+export const SCHEMA_VERSION = '1.1';
 
 export interface OutputField {
   value: unknown;
@@ -28,6 +30,30 @@ export interface OutputEvidence {
   quality: string;
   reference: { url: string | null; record_id: string | null; detail: string };
   agreed: boolean;
+}
+
+/** One person at the business (docs/output.md, People). */
+export interface OutputPerson {
+  name: string;
+  first_name: string;
+  /** Null when the only source masks the surname. */
+  last_name: string | null;
+  title: string | null;
+  seniority: string | null;
+  email: { address: string; status: string | null } | null;
+  linkedin: string | null;
+  confidence: number;
+  sources: SourceName[];
+  rules: RuleId[];
+  reasons: string[];
+  evidence?: Array<{
+    source: SourceName;
+    name: string;
+    title: string | null;
+    email: string | null;
+    linkedin: string | null;
+    reference: { url: string | null; record_id: string | null; detail: string };
+  }>;
 }
 
 export interface OutputCandidate {
@@ -53,6 +79,8 @@ export interface LookupResult {
     considered?: Array<OutputCandidate & { status: 'leader' | 'beaten' | 'rejected'; keys: Record<string, string> }>;
   };
   fields: Record<FieldName, OutputField>;
+  /** People at the business, most senior first; empty when the people depth is none. Since schema 1.1. */
+  people: OutputPerson[];
   providers: Array<Omit<ProviderReport, 'name'> & { name: string }>;
   warnings: string[];
   error: OutputError | null;
@@ -148,6 +176,34 @@ function outputField(result: FieldResult<FieldName>, isExplain: boolean): Output
   return output;
 }
 
+/** Turns one scored person into its output form. */
+function outputPerson(person: PersonResult, isExplain: boolean): OutputPerson {
+  const output: OutputPerson = {
+    name: person.name,
+    first_name: person.firstName,
+    last_name: person.lastName,
+    title: person.title,
+    seniority: person.seniority,
+    email: person.email,
+    linkedin: person.linkedin,
+    confidence: person.confidence,
+    sources: person.sources,
+    rules: person.rules,
+    reasons: person.reasons,
+  };
+  if (isExplain) {
+    output.evidence = person.evidence.map(({ source, person: seen }) => ({
+      source,
+      name: displayName(seen),
+      title: seen.title,
+      email: seen.email?.address ?? null,
+      linkedin: seen.linkedin,
+      reference: { url: seen.reference.url ?? null, record_id: seen.reference.recordId ?? null, detail: seen.reference.detail },
+    }));
+  }
+  return output;
+}
+
 /** A one-line summary of a candidate place, for the candidates list. */
 function summariseCandidate(assessment: CandidateAssessment, confidence: number): OutputCandidate {
   const records = assessment.candidate.records;
@@ -176,7 +232,7 @@ export function lookupError(reports: readonly ProviderReport[]): OutputError | n
   return error;
 }
 
-/** Builds the schema 1.0 result for a finished lookup. */
+/** Builds the schema 1.x result for a finished lookup. */
 export function buildResult(outcome: LookupOutcome, options: { isExplain: boolean }): LookupResult {
   const { query, score } = outcome;
   const identity = score.identity;
@@ -195,6 +251,7 @@ export function buildResult(outcome: LookupOutcome, options: { isExplain: boolea
       phone: query.phone?.e164 ?? null,
       place_id: query.placeId,
       country: query.country,
+      people: outcome.people,
     },
     identity: {
       confidence: identity.confidence,
@@ -205,6 +262,7 @@ export function buildResult(outcome: LookupOutcome, options: { isExplain: boolea
         : identity.leaders[0]?.candidate.records.find((record) => record.businessStatus !== undefined)?.businessStatus ?? null,
     },
     fields,
+    people: score.people.map((person) => outputPerson(person, options.isExplain)),
     providers: outcome.reports.map((report) => ({ ...report })),
     warnings: outcome.warnings,
     error: lookupError(outcome.reports),

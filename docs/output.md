@@ -21,8 +21,8 @@ reading:
 {
   "ok": true,
   "exitCode": 0,
-  "schema_version": "1.0",
-  "query": {"name":"Example Estates","url":"https://example.com/branches/reading/","address":null,"postcode":null,"phone":null,"place_id":null,"country":"GB"},
+  "schema_version": "1.1",
+  "query": {"name":"Example Estates","url":"https://example.com/branches/reading/","address":null,"postcode":null,"phone":null,"place_id":null,"country":"GB","people":"none"},
   "identity": {"confidence":100,"rules":["identity.input-confirmed"],"reasons":["web-fetch confirms the query's page https://example.com/branches/reading/"],"candidates":[],"business_status":"operational"},
   "fields": {
     "name": {"value":"Example Estates Reading","confidence":100,"sources":["web-fetch","google-places-api"],"rules":["field.independent-agreement"],"reasons":["web-fetch and google-places-api agree"],"conflicts":[]},
@@ -34,6 +34,7 @@ reading:
     "place_id": {"value":"ChIJexampleReading001","confidence":100,"sources":["google-places-api"],"rules":["field.single-structured","field.identity-record"],"reasons":["one source only (google-places-api)","the place ID of a record the identity rests on (identity 100)"],"conflicts":[]},
     "socials": {"value":[{"network":"facebook","url":"https://www.facebook.com/exampleestates","confidence":60}],"confidence":60,"sources":["web-fetch"],"rules":["field.single-structured"],"reasons":["one source only (web-fetch)"],"conflicts":[]}
   },
+  "people": [],
   "providers": [
     {"name":"web-fetch","status":"ok","reason":null,"detail":null,"cause":null,"calls":1,"cached_calls":0,"metered_calls":0,"metered":false},
     {"name":"google-places-api","status":"ok","reason":null,"detail":null,"cause":null,"calls":1,"cached_calls":0,"metered_calls":1,"metered":true},
@@ -52,9 +53,10 @@ reading:
 | `ok`, `exitCode` | Whether the command succeeded, and its exit code ([cli.md](cli.md)) |
 | `id` | Batch mode only: the caller's `id`, copied back |
 | `schema_version` | The shape's version. See [Versioning](#versioning) |
-| `query` | The inputs as compfinder understood them: trimmed, the URL with its scheme, the postcode and phone normalised |
+| `query` | The inputs as compfinder understood them: trimmed, the URL with its scheme, the postcode and phone normalised. `people` is the people depth the lookup ran at (since 1.1) |
 | `identity` | Which business (and branch) the lookup is about, and how sure the tool is |
 | `fields` | One entry per field, **always all eight**, even when nothing was found |
+| `people` | The people of interest at the business, most senior first; empty at depth `none` (since 1.1). See [People](#people) |
 | `providers` | What each provider did |
 | `warnings` | Things worth knowing that aren't errors, such as "the identity is the head office" |
 | `error` | `null`, or why the lookup as a whole failed (see [Errors](#errors)) |
@@ -106,6 +108,21 @@ UK postcodes are in capitals with one space. URLs always have their scheme.
 Text values come from web pages and other untrusted sources. compfinder returns only typed,
 length-capped values, stripped of markup and control characters, and never free page text.
 Even so, treat them as data, not instructions.
+
+### People
+
+Since schema 1.1. Each person ([people.md](people.md)) has:
+
+| Key | Means |
+|---|---|
+| `name` | As shown: "Jane Smith", or "Jane S." when the only source masks the surname |
+| `first_name`, `last_name` | The parts; `last_name` is `null` when masked |
+| `title` | Job title, the site's own wording first |
+| `seniority` | Apollo's seniority (`owner`, `founder`, `c_suite`, `partner`, `vp`, `head`, `director`...), or `null` |
+| `email` | `null`, or `{address, status}`: a work email on the business's domain, with Apollo's `status` (`verified`, `guessed`...) or `null` from the site. Only at depth `contacts` |
+| `linkedin` | The person's LinkedIn profile URL, or `null`. Only at depth `contacts` |
+| `confidence`, `sources`, `rules`, `reasons` | As for a field. Rules are in [confidence.md](confidence.md#people) |
+| `evidence` | With `--explain` only: each source's view, with `source`, `name`, `title`, `email`, `linkedin` and a `reference` |
 
 ### Providers
 
@@ -199,7 +216,9 @@ A lookup that finds nothing isn't an error. It's `error: null` with confidence 0
 ## CSV
 
 `--output=csv` writes UTF-8 with a byte-order mark (so spreadsheets read accented addresses
-correctly), CRLF line endings, a header row, then one row per lookup. Cells with a comma, quote
+correctly), CRLF line endings, a header row, then one row per lookup, or one row per person when
+a lookup has people ([people.md](people.md)): the lookup's columns are repeated on each, and the
+`person_` columns differ. `id` ties a lookup's rows together. Cells with a comma, quote
 or line break are quoted, with quotes doubled. A cell starting with `=`, `+`, `-`, `@`, a tab
 or a carriage return gets a leading `'`, so a spreadsheet won't run it as a formula. Page
 content is untrusted, and this also keeps `+441184960000` from becoming `4.41E+11`. Lists
@@ -216,8 +235,13 @@ address_lat, address_lon, address_confidence,
 phone, phone_display, phone_confidence, email, email_confidence,
 logo_url, logo_path, logo_confidence, place_id, place_id_confidence,
 socials, socials_confidence, conflict_fields, failed_providers, warnings, error_code,
-business_status
+business_status,
+person_name, person_title, person_seniority, person_email, person_email_status,
+person_linkedin, person_confidence
 ```
+
+The `person_` columns are new in 1.1. A lookup with no people (always, at depth `none`) is one
+row with them empty, exactly as in 1.0.
 
 `id` is the caller's id in batch mode. `conflict_fields` names the fields that have conflicts,
 and `failed_providers` lists `provider: status` for each failure. CSV carries chosen values only.
@@ -234,6 +258,11 @@ Evidence, reasons and the conflicting values themselves are in the JSON output.
 
 The JSON Schema allows additional properties, so a result from a later 1.x release still
 validates against the 1.0 schema.
+
+1.1 added `people`, `query.people` and the `person_` CSV columns. It's the one minor version
+that changes a CSV's row count: a lookup with people gives one row per person. That only
+happens when the people depth isn't `none`, which needs an `apollo-io` key or a `people`
+setting.
 
 The package itself follows semantic versioning on the same terms. Within 1.x, these only grow:
 rule IDs, warnings, provider statuses, `cause` values, error codes, optional fields, CLI options

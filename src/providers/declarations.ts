@@ -20,6 +20,8 @@ export interface ProviderDeclaration {
   /** Query inputs or earlier evidence the provider can work from. */
   inputs: readonly string[];
   supplies: readonly FieldName[];
+  /** Whether it can name people at the business (docs/people.md). */
+  suppliesPeople: boolean;
 }
 
 export const PROVIDER_DECLARATIONS: Readonly<Record<ProviderName, ProviderDeclaration>> = {
@@ -31,6 +33,7 @@ export const PROVIDER_DECLARATIONS: Readonly<Record<ProviderName, ProviderDeclar
     credentialVariable: null,
     inputs: ['url'],
     supplies: ['name', 'website', 'address', 'phone', 'email', 'logo', 'socials'],
+    suppliesPeople: true,
   },
   'google-places-api': {
     name: 'google-places-api',
@@ -40,6 +43,7 @@ export const PROVIDER_DECLARATIONS: Readonly<Record<ProviderName, ProviderDeclar
     credentialVariable: 'COMPFINDER_GOOGLE_PLACES_API_KEY',
     inputs: ['place_id', 'name', 'postcode', 'address', 'phone'],
     supplies: ['name', 'website', 'address', 'phone', 'place_id'],
+    suppliesPeople: false,
   },
   'brave-search-api': {
     name: 'brave-search-api',
@@ -49,15 +53,17 @@ export const PROVIDER_DECLARATIONS: Readonly<Record<ProviderName, ProviderDeclar
     credentialVariable: 'COMPFINDER_BRAVE_SEARCH_API_KEY',
     inputs: ['name', 'postcode', 'address'],
     supplies: ['website'],
+    suppliesPeople: false,
   },
   'apollo-io': {
     name: 'apollo-io',
-    summary: 'Apollo.io organisation enrichment by domain. Organisations only, never people.',
+    summary: 'Apollo.io organisation enrichment by domain, and the people at it when the people depth asks.',
     stage: 'enrich',
     metered: true,
     credentialVariable: 'COMPFINDER_APOLLO_API_KEY',
     inputs: ['website'],
     supplies: ['name', 'website', 'address', 'phone', 'socials'],
+    suppliesPeople: true,
   },
 };
 

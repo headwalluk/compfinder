@@ -13,6 +13,22 @@ All notable changes to this project are documented here. The format follows
   address and socials, as an independent source. Organisations only: no people endpoint is
   called and people in a response are never read. Its address and phone are treated as the head
   office's. Set `COMPFINDER_APOLLO_API_KEY` or `[providers.apollo-io] api_key`.
+- People: a lookup can return the people of interest at a business (owners, founders,
+  directors), each with their own sources and confidence (docs/people.md). How far it goes is
+  the new `people` setting, `--people` flag and library `people` option: `none`, `names` (name
+  and title; free) or `contacts` (also full name, LinkedIn and work email; one Apollo credit per
+  person). The default, `auto`, is `names` with an `apollo-io` key and `none` without, so
+  nothing changes for anyone without Apollo.
+- People come from schema.org `Person` markup tied to the business on its own site, and from
+  Apollo's people search and enrichment. New settings `providers.apollo-io.max_people` and
+  `providers.apollo-io.seniorities`. New rules `person.independent-agreement`,
+  `person.single-structured`, `person.masked` and `person.brand-cap`.
+- Schema 1.1: `people` and `query.people` in the JSON result, and `person_` columns at the end
+  of the CSV. A lookup with people has one CSV row per person (docs/output.md, Versioning).
+  The library exports `PEOPLE_DEPTHS`, `SENIORITIES`, `PeopleDepth`, `Seniority` and
+  `OutputPerson`.
+- The Apollo key's API scopes: `api/v1/mixed_people/api_search` and `api/v1/people/bulk_match`
+  are needed for people, besides `api/v1/organizations/enrich`.
 
 ## [1.1.0] - 2026-12-05
 

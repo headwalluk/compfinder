@@ -26,6 +26,14 @@
 # Skip a metered provider when every field it could supply is already at confidence 100.
 # skip_settled = true
 
+# How far to go finding people at the business (docs/people.md). Each depth includes the ones before:
+#   none      no people
+#   names     names and titles: from the site's markup, and Apollo's free search (surnames masked)
+#   contacts  also full names, LinkedIn profiles and work emails: one Apollo credit per person
+#   auto      names when apollo-io is configured, none otherwise
+# Env: COMPFINDER_PEOPLE. Flag: --people (none | names | contacts).
+# people = "auto"
+
 [budgets]
 # Most metered provider calls one lookup may make. 0 means free providers only. 0 to 100.
 # Flag: --max-metered-calls.
@@ -103,7 +111,15 @@
 # enabled = true
 
 [providers.apollo-io]
-# Apollo.io organisation enrichment. Metered: one credit per lookup. Organisations only, never people.
+# Apollo.io organisation enrichment, and the people at it when `people` asks. Metered: one credit
+# for the organisation, and at `contacts` one per person enriched.
 # Env: COMPFINDER_APOLLO_API_KEY.
 # api_key = ""
 # enabled = true
+
+# Most people to look up per business, 1 to 10. At `contacts`, each costs up to one Apollo credit.
+# max_people = 5
+
+# Which of Apollo's seniorities count as people of interest. Any of: owner, founder, c_suite,
+# partner, vp, head, director, manager, senior, entry, intern.
+# seniorities = ["owner", "founder", "c_suite", "partner", "director"]

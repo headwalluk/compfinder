@@ -15,6 +15,7 @@ export const CSV_COLUMNS = [
   'socials', 'socials_confidence',
   'conflict_fields', 'failed_providers', 'warnings',
   'error_code', 'business_status',
+  'person_name', 'person_title', 'person_seniority', 'person_email', 'person_email_status', 'person_linkedin', 'person_confidence',
 ] as const;
 export type CsvColumn = (typeof CSV_COLUMNS)[number];
 
@@ -44,8 +45,8 @@ function fieldValue(result: LookupResult, field: keyof LookupResult['fields']): 
   return result.fields[field].value;
 }
 
-/** One lookup's row, with its line ending. A failed batch line has only its id and error code. */
-export function csvRow(result: LookupResult | null, id: string | null, errorCode: string | null = null): string {
+/** One lookup's rows, with their line endings: one per person, or one when there are none. A failed batch line has only its id and error code. */
+export function csvRows(result: LookupResult | null, id: string | null, errorCode: string | null = null): string {
   const cells: Record<CsvColumn, string | number | null> = Object.fromEntries(CSV_COLUMNS.map((column) => [column, null])) as Record<CsvColumn, string | number | null>;
   cells.id = id;
   cells.error_code = errorCode ?? result?.error?.code ?? null;
@@ -89,5 +90,18 @@ export function csvRow(result: LookupResult | null, id: string | null, errorCode
       business_status: result.identity.business_status,
     });
   }
-  return `${CSV_COLUMNS.map((column) => csvCell(cells[column])).join(',')}${LINE_END}`;
+  const people = result?.people ?? [];
+  const personCells = people.length === 0 ? [{}] : people.map((person) => ({
+    person_name: person.name,
+    person_title: person.title,
+    person_seniority: person.seniority,
+    person_email: person.email?.address ?? null,
+    person_email_status: person.email?.status ?? null,
+    person_linkedin: person.linkedin,
+    person_confidence: person.confidence,
+  }));
+  return personCells.map((personRow) => {
+    const row: Record<CsvColumn, string | number | null> = { ...cells, ...personRow };
+    return `${CSV_COLUMNS.map((column) => csvCell(row[column])).join(',')}${LINE_END}`;
+  }).join('');
 }

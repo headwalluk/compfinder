@@ -7,6 +7,7 @@ import { createLogger, type Logger } from './logger.js';
 import { CallBudget } from './lookup/budget.js';
 import { checkProviders, planLookup, runLookup, type CheckReport, type LookupRequest, type PlannedProvider } from './lookup/engine.js';
 import type { FieldName } from './lookup/fields.js';
+import { isPeopleDepth, PEOPLE_DEPTHS, type PeopleDepth } from './lookup/people.js';
 import { normaliseQuery, readQueryInput, type QueryInput } from './lookup/query.js';
 import { buildResult, type LookupResult } from './lookup/result.js';
 import { outputError, type ErrorCode, type OutputError } from './messages/error-codes.js';
@@ -19,8 +20,9 @@ export { CallBudget } from './lookup/budget.js';
 export type { CheckReport, PlannedProvider, ProviderReport } from './lookup/engine.js';
 export { FAILURE_CAUSES, type FailureCause } from './lookup/errors.js';
 export { FIELD_NAMES, type FieldName } from './lookup/fields.js';
+export { PEOPLE_DEPTHS, SENIORITIES, type PeopleDepth, type Seniority } from './lookup/people.js';
 export { QUERY_INPUT_KEYS, type QueryInput } from './lookup/query.js';
-export { SCHEMA_VERSION, type LookupResult, type OutputCandidate, type OutputEvidence, type OutputField } from './lookup/result.js';
+export { SCHEMA_VERSION, type LookupResult, type OutputCandidate, type OutputEvidence, type OutputField, type OutputPerson } from './lookup/result.js';
 export type { ErrorCode, OutputError } from './messages/error-codes.js';
 export { PROVIDER_NAMES, type ProviderName } from './providers/declarations.js';
 
@@ -46,6 +48,8 @@ export interface FindOptions {
   providers?: readonly ProviderName[];
   /** Use all providers but these (--exclude). */
   exclude?: readonly ProviderName[];
+  /** How far to go finding people at the business (--people); the people setting when absent. */
+  people?: PeopleDepth;
   /** Include every piece of evidence in each field (--explain). */
   explain?: boolean;
   /** Neither read nor write the response cache (--no-cache). */
@@ -112,6 +116,9 @@ export function createFinder(options: FinderOptions = {}): Finder {
     if (errorCode !== null) {
       throw new QueryError(errorCode, problems);
     }
+    if (findOptions.people !== undefined && !isPeopleDepth(findOptions.people)) {
+      throw new QueryError('input.bad_value', [`people must be one of ${PEOPLE_DEPTHS.join(', ')}; got ${JSON.stringify(findOptions.people)}.`]);
+    }
     return {
       query, providers, config, logger,
       isCacheBypassed: findOptions.noCache === true,
@@ -119,6 +126,7 @@ export function createFinder(options: FinderOptions = {}): Finder {
       ...(findOptions.fields === undefined ? {} : { fields: findOptions.fields }),
       ...(findOptions.providers === undefined ? {} : { only: findOptions.providers }),
       ...(findOptions.exclude === undefined ? {} : { exclude: findOptions.exclude }),
+      ...(findOptions.people === undefined ? {} : { people: findOptions.people }),
       ...(findOptions.budget === undefined ? {} : { batchBudget: findOptions.budget }),
       ...(findOptions.signal === undefined ? {} : { signal: findOptions.signal }),
     };

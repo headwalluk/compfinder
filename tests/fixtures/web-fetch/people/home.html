@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <title>Example Widgets</title>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://example.org/#org",
+        "name": "Example Widgets",
+        "url": "https://example.org/",
+        "telephone": "0118 496 0123",
+        "founder": { "@type": "Person", "name": "Mr Jane Smith", "jobTitle": "Founder", "email": "jane.smith@example.org", "sameAs": ["https://www.linkedin.com/in/jane-smith-example/"] },
+        "employee": [{ "@id": "https://example.org/#sam" }]
+      },
+      { "@type": "Person", "@id": "https://example.org/#sam", "givenName": "Sam", "familyName": "Jones", "jobTitle": "Sales Director" },
+      { "@type": "Person", "name": "Alex Foster", "jobTitle": "Head of Operations", "worksFor": { "@id": "https://example.org/#org" } },
+      { "@type": "BlogPosting", "headline": "News", "author": { "@type": "Person", "name": "Guest Writer", "email": "guest.writer@example.org" } }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <h1>Example Widgets</h1>
+  <p>We make widgets in Reading. Example Widgets has been making widgets for twenty years, for customers across the
+  country, in every size and colour you can think of, and a few you can't. Call us or write to us any time.</p>
+  <p>Write to <a href="mailto:chris.brown@example.org">Chris</a> or <a href="mailto:hello@example.org">hello@example.org</a>.</p>
+</body>
+</html>

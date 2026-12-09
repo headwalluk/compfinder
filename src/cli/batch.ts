@@ -2,6 +2,7 @@ import type { Config } from '../config.js';
 import { CallBudget } from '../lookup/budget.js';
 import { planLookup, runLookup, type LookupRequest } from '../lookup/engine.js';
 import type { FieldName } from '../lookup/fields.js';
+import type { PeopleDepth } from '../lookup/people.js';
 import { normaliseQuery, readQueryInput, type QueryInput } from '../lookup/query.js';
 import { buildResult } from '../lookup/result.js';
 import type { Logger } from '../logger.js';
@@ -9,7 +10,7 @@ import { outputError, type ErrorCode, type OutputError } from '../messages/error
 import type { ProviderName } from '../providers/declarations.js';
 import { builtInProviders } from '../providers/registry.js';
 import type { OutputFormat } from './command.js';
-import { csvHeader, csvRow, UTF8_BOM } from './output/csv.js';
+import { csvHeader, csvRows, UTF8_BOM } from './output/csv.js';
 import { renderLookupText, renderPlanText } from './output/text.js';
 
 /** A batch budget of 0 means no limit (config budgets.metered_calls_per_batch). */
@@ -32,6 +33,7 @@ export interface BatchOptions {
   fields?: FieldName[];
   only?: ProviderName[];
   exclude?: ProviderName[];
+  people?: PeopleDepth;
   concurrency: number;
   /** Writes one finished lookup's output to stdout. */
   write(text: string): Promise<void>;
@@ -84,7 +86,7 @@ function format(outcome: LineOutcome, options: BatchOptions, lineNumber: number)
   const heading = `[${outcome.id ?? `line ${lineNumber}`}]`;
   let text: string;
   if (options.output === 'csv') {
-    text = outcome.kind === 'result' ? csvRow(outcome.result, outcome.id) : csvRow(null, outcome.id, outcome.kind === 'error' ? outcome.error.code : null);
+    text = outcome.kind === 'result' ? csvRows(outcome.result, outcome.id) : csvRows(null, outcome.id, outcome.kind === 'error' ? outcome.error.code : null);
   } else if (options.output === 'json') {
     const body = outcome.kind === 'result'
       ? { id: outcome.id, ok: outcome.result.error === null, ...outcome.result }
@@ -137,6 +139,7 @@ async function runLine(line: string, options: BatchOptions, batchBudget: CallBud
         ...(options.fields === undefined ? {} : { fields: options.fields }),
         ...(options.only === undefined ? {} : { only: options.only }),
         ...(options.exclude === undefined ? {} : { exclude: options.exclude }),
+        ...(options.people === undefined ? {} : { people: options.people }),
       };
       outcome = options.isDryRun
         ? { kind: 'plan', id: parsed.id, plan: planLookup(request) }

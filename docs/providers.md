@@ -51,6 +51,7 @@ Reads the business's own pages. It needs no key, and it's free.
 | `<link rel="icon">`, `apple-touch-icon`, and the web app manifest when the site has no schema.org logo | icons |
 | `tel:` and `mailto:` links, social links | phone, role email and social profiles. These are loose evidence |
 | The page text | a postcode, when the page has exactly one |
+| schema.org `Person` nodes the business names (`founder`, `employee`, `member`, `contactPoint`) or that give it as their `worksFor` | people, at the lookup's people depth: name and title, and at `contacts` their own email and LinkedIn profile ([people.md](people.md)) |
 
 "The same host" means the start page's own host, with or without `www.`: links to other
 subdomains (`staging.example.com`) aren't followed. Relative links resolve against the page's
@@ -186,13 +187,17 @@ only while no website is known.
 
 ## apollo-io
 
-Apollo.io organisation enrichment, by the website's domain. It runs last (the enrich stage),
-once a website is known, and makes one metered call, which costs one Apollo credit.
+Apollo.io organisation enrichment, by the website's domain, and the people at the organisation
+when the lookup's people depth asks ([people.md](people.md)). It runs last (the enrich stage),
+once a website is known. The organisation is one metered call, which costs one Apollo credit; at
+depth `names` a free people search adds a second call, and at `contacts` an enrichment of those
+people adds a third, at one credit per person.
 
-- **Organisations only, never people.** It calls only Apollo's organisation enrichment
-  endpoint, and reads an explicit list of organisation fields: name, website, phone, street
-  address, town, county, postcode, country, and LinkedIn company, Facebook and X profiles.
-  People in the response are never read.
+- **Explicit field lists.** From the organisation it reads only name, website, phone, street
+  address, town, county, postcode, country, and LinkedIn company, Facebook and X profiles. From
+  people, only name, title, seniority, LinkedIn profile, work email and current employer. Any
+  people inside the organisation's response, any phone numbers and any personal emails are
+  never read, and personal emails and phones are never asked for.
 - **Its address and phone are the head office's.** For a query about a branch, they don't
   displace the branch's own details. They show as conflicts, and a branch value that only Apollo
   gives is capped at 30 ([confidence.md](confidence.md)).
@@ -201,9 +206,10 @@ once a website is known, and makes one metered call, which costs one Apollo cred
 - The address takes its country from Apollo's country name, falling back to the lookup's
   country.
 - A domain Apollo doesn't know is a successful call that adds nothing.
-- The key goes in the `X-Api-Key` header. A scoped key needs `api/v1/organizations/enrich`; a
-  master key isn't needed. Responses aren't cached until Apollo's terms on storing its data
-  have been checked.
+- The key goes in the `X-Api-Key` header. A scoped key needs `api/v1/organizations/enrich`, plus
+  `api/v1/mixed_people/api_search` and `api/v1/people/bulk_match` for people; a master key isn't
+  needed. A key without the people endpoints still gets the organisation, with a warning. Apollo's
+  responses are never cached.
 - `providers check` calls Apollo's auth health endpoint, which costs no credits.
 
 Failures: a rejected key, or a plan or key scope without this endpoint, is `auth_failed`; a

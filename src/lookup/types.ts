@@ -1,5 +1,6 @@
 import type { EmailValue } from '../normalise/email.js';
 import type { PhoneValue } from '../normalise/phone.js';
+import type { PersonEvidence } from './people.js';
 import type { WebsiteValue } from '../normalise/url.js';
 import type { ProviderName } from '../providers/declarations.js';
 import type { FieldName } from './fields.js';
@@ -109,6 +110,8 @@ export interface SourceRecord {
   movedTo?: string;
   /** Whether the place is open, as Google lists it. */
   businessStatus?: BusinessStatus;
+  /** People the source names at the business, read only at the lookup's people depth. */
+  people?: PersonEvidence[];
 }
 
 /** A place's trading status, as Google lists it (docs/output.md: identity). */

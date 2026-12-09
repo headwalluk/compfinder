@@ -1,5 +1,6 @@
 import type { AddressValue, Evidence, SourceRecord } from '../../lookup/types.js';
-import { httpStatusCause, ProviderError } from '../../lookup/errors.js';
+import { BudgetExhaustedError, httpStatusCause, ProviderError } from '../../lookup/errors.js';
+import { reachesDepth, type PersonEvidence } from '../../lookup/people.js';
 import { countryRules } from '../../normalise/country/index.js';
 import { normalisePhone } from '../../normalise/phone.js';
 import { parseSocialProfile } from '../../normalise/social.js';
@@ -9,9 +10,10 @@ import { getCountries } from 'libphonenumber-js';
 import { apiRequest } from '../api-errors.js';
 import type { Knowledge, Provider, ProviderContext, Readiness } from '../contract.js';
 import { PROVIDER_DECLARATIONS } from '../declarations.js';
+import { findPeople, type PeopleOptions } from './people.js';
 
 const API_NAME = 'Apollo.io';
-/** The only Apollo endpoint compfinder reads data from: organisation enrichment. It never calls a people endpoint. */
+/** Organisation enrichment by domain. People come only from the endpoints in people.ts, at the lookup's depth. */
 export const APOLLO_ENRICH_URL = 'https://api.apollo.io/api/v1/organizations/enrich';
 export const APOLLO_HEALTH_URL = 'https://api.apollo.io/api/v1/auth/health';
 const KEY_HEADER = 'x-api-key';
@@ -136,8 +138,28 @@ async function enrich(domain: string, context: ProviderContext): Promise<{ organ
   return response;
 }
 
-/** Builds the Apollo.io provider: organisation enrichment by domain, organisations only (docs/providers.md). */
-export function createApolloProvider(): Provider {
+/** The people step, or a warning when it fails: the organisation is kept whatever happens to its people. */
+async function peopleOrWarning(run: () => Promise<PersonEvidence[]>, context: ProviderContext): Promise<PersonEvidence[]> {
+  let people: PersonEvidence[] = [];
+  try {
+    people = await run();
+  } catch (error) {
+    if (error instanceof BudgetExhaustedError) {
+      context.warn(`${API_NAME} people weren't looked up: the metered call budget ran out.`);
+    } else if (error instanceof ProviderError) {
+      const scopeHint = error.status === 'auth_failed'
+        ? ' The API key needs the api/v1/mixed_people/api_search and api/v1/people/bulk_match endpoints.' : '';
+      context.logger.warn(`${API_NAME} people lookup failed: ${error.status}`, { detail: error.detail });
+      context.warn(`${API_NAME} people lookup failed (${error.status}): ${error.detail}${scopeHint}`);
+    } else {
+      throw error;
+    }
+  }
+  return people;
+}
+
+/** Builds the Apollo.io provider: organisation enrichment by domain, then the people at it to the lookup's depth (docs/providers.md). */
+export function createApolloProvider(options: PeopleOptions): Provider {
   return {
     declaration: PROVIDER_DECLARATIONS['apollo-io'],
     readiness(knowledge: Knowledge): Readiness {
@@ -145,12 +167,22 @@ export function createApolloProvider(): Provider {
         ? { state: 'ready' }
         : { state: 'waiting', reason: 'no website domain known' };
     },
-    maxCalls: () => 1,
+    maxCalls: (knowledge) => 1 + (reachesDepth(knowledge.people, 'names') ? 1 : 0) + (reachesDepth(knowledge.people, 'contacts') ? 1 : 0),
     async run(knowledge: Knowledge, context: ProviderContext): Promise<SourceRecord[]> {
       const domain = (knowledge.query.website ?? knowledge.fields.website)?.domain ?? '';
       const organisation = (await enrich(domain, context)).organization;
-      const record = typeof organisation === 'object' && organisation !== null ? organisationRecord(organisation, knowledge.query.country) : null;
-      return record === null ? [] : [record];
+      const isKnown = typeof organisation === 'object' && organisation !== null;
+      const record = isKnown ? organisationRecord(organisation, knowledge.query.country) : null;
+      const organisationId = isKnown ? text(organisation.id) : null;
+      const people = knowledge.people === 'none' ? []
+        : await peopleOrWarning(() => findPeople({ domain, organisationId }, knowledge.people, options, apiKey(context), context), context);
+      let records: SourceRecord[] = record === null ? [] : [record];
+      if (people.length > 0) {
+        records = record === null
+          ? [{ source: 'apollo-io', origin: ORIGIN, subject: `people@${domain}`, scope: 'brand', role: 'head-office', evidence: [], people }]
+          : [{ ...record, people }];
+      }
+      return records;
     },
     async check(context: ProviderContext): Promise<void> {
       const health = await apiRequest(() => context.http.request({

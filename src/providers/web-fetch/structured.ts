@@ -16,6 +16,11 @@ const OTHER_ORGANIZATION_PROPERTIES: ReadonlySet<string> = new Set([
 ]);
 /** Most business blocks taken from one page. */
 const MAX_BLOCKS_PER_PAGE = 50;
+/** Properties of a business that name the people in it. */
+const PERSON_PROPERTIES = ['founder', 'founders', 'employee', 'employees', 'member', 'members', 'contactPoint'] as const;
+/** Most people taken from one business block. */
+const MAX_PEOPLE_PER_BLOCK = 50;
+const PERSON_TYPE = 'Person';
 
 /** One schema.org Organization (or descendant) found in a page, as plain properties. */
 export interface BusinessBlock {
@@ -23,6 +28,8 @@ export interface BusinessBlock {
   isLocalBusiness: boolean;
   properties: Record<string, unknown>;
   syntax: 'json-ld' | 'microdata';
+  /** schema.org Person nodes the block names (founder, employee...), or that say they work for it. */
+  people: Array<Record<string, unknown>>;
 }
 
 /** The schema.org type names in an @type or itemtype value. */
@@ -38,9 +45,34 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** Turns a list of types into a block when any is an Organization type. */
-function blockFor(types: string[], properties: Record<string, unknown>, syntax: BusinessBlock['syntax']): BusinessBlock | null {
+function blockFor(
+  types: string[], properties: Record<string, unknown>, syntax: BusinessBlock['syntax'], people: Array<Record<string, unknown>>,
+): BusinessBlock | null {
   const isOrganization = types.some((type) => ORGANIZATION_TYPES.has(type));
-  return isOrganization ? { types, isLocalBusiness: types.some((type) => LOCAL_BUSINESS_TYPES.has(type)), properties, syntax } : null;
+  return isOrganization ? { types, isLocalBusiness: types.some((type) => LOCAL_BUSINESS_TYPES.has(type)), properties, syntax, people } : null;
+}
+
+/** True for a node typed as a schema.org Person. */
+function isPerson(value: unknown): value is Record<string, unknown> {
+  return isObject(value) && typeNames(value['@type']).includes(PERSON_TYPE);
+}
+
+/** Every value of a property, as a list, with {"@id"} references swapped for the node they name. */
+function referencedValues(value: unknown, nodesById: ReadonlyMap<string, Record<string, unknown>>): unknown[] {
+  const values = Array.isArray(value) ? value : [value];
+  return values.map((entry) => (isObject(entry) && typeof entry['@id'] === 'string' ? nodesById.get(entry['@id']) ?? entry : entry));
+}
+
+/** The Person nodes a business names in its people properties, and any that give it as their worksFor. */
+function peopleOf(
+  node: Record<string, unknown>, nodes: ReadonlyArray<Record<string, unknown>>, nodesById: ReadonlyMap<string, Record<string, unknown>>,
+): Array<Record<string, unknown>> {
+  const named = PERSON_PROPERTIES.flatMap((property) => referencedValues(node[property], nodesById)).filter(isPerson);
+  const nodeId = typeof node['@id'] === 'string' ? node['@id'] : null;
+  const workers = nodes.filter(isPerson).filter((person) => referencedValues(person.worksFor, nodesById).some((employer) => (
+    employer === node || (nodeId !== null && isObject(employer) && employer['@id'] === nodeId)
+  )));
+  return [...new Set([...named, ...workers])].slice(0, MAX_PEOPLE_PER_BLOCK);
 }
 
 /** Replaces {"@id": "..."} references with the node they name, one level deep. */
@@ -85,8 +117,10 @@ export function jsonLdBlocks(page: ParsedPage): { blocks: BusinessBlock[]; badSc
     }
   }
   const nodesById = new Map(nodes.filter((node) => typeof node['@id'] === 'string').map((node) => [node['@id'] as string, node]));
+  // A bare {"@id"} reference is a node too, and can come after the definition it points at; people need the definition.
+  const definitions = new Map(nodes.filter((node) => typeof node['@id'] === 'string' && Object.keys(node).length > 1).map((node) => [node['@id'] as string, node]));
   const blocks = nodes
-    .map((node) => blockFor(typeNames(node['@type']), resolveReferences(node, nodesById), 'json-ld'))
+    .map((node) => blockFor(typeNames(node['@type']), resolveReferences(node, nodesById), 'json-ld', peopleOf(node, nodes, definitions)))
     .filter((block) => block !== null)
     .slice(0, MAX_BLOCKS_PER_PAGE);
   return { blocks, badScripts };
@@ -140,7 +174,7 @@ export function microdataBlocks(page: ParsedPage): BusinessBlock[] {
   return scopes
     .map((scope) => {
       const properties = microdataItem(scope, page.baseUrl);
-      return blockFor(typeNames(properties['@type']), properties, 'microdata');
+      return blockFor(typeNames(properties['@type']), properties, 'microdata', peopleOf(properties, [], new Map()));
     })
     .filter((block) => block !== null)
     .slice(0, MAX_BLOCKS_PER_PAGE);

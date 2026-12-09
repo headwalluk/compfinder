@@ -15,6 +15,7 @@ import { settleLogo } from './logo.js';
 import { CallBudget, CallMeter } from './budget.js';
 import { BudgetExhaustedError, ProviderError, type FailureCause, type ProviderRunStatus } from './errors.js';
 import { FIELD_NAMES, type FieldName } from './fields.js';
+import { effectiveDepth, type PeopleDepth } from './people.js';
 import { queryRecord } from './query.js';
 import type { Query, SourceRecord } from './types.js';
 
@@ -48,6 +49,8 @@ export interface LookupRequest {
   only?: readonly ProviderName[];
   /** --exclude: use all but these. */
   exclude?: readonly ProviderName[];
+  /** --people: how far to go finding people; the people setting when absent. */
+  people?: PeopleDepth;
   /** Shared across a batch (--max-metered-calls-total). */
   batchBudget?: CallBudget;
   logger: Logger;
@@ -63,14 +66,28 @@ export interface LookupRequest {
 
 export interface LookupOutcome {
   query: Query;
+  /** The people depth the lookup ran at. */
+  people: PeopleDepth;
   records: SourceRecord[];
   reports: ProviderReport[];
   score: ScoreResult;
   warnings: string[];
 }
 
+/** The people depth for a lookup: auto means names when apollo-io is configured and allowed to run. */
+export function lookupDepth(request: Pick<LookupRequest, 'config' | 'people' | 'only' | 'exclude'>): PeopleDepth {
+  const apollo = request.config.providers['apollo-io'];
+  const isAllowed = (request.only === undefined || request.only.includes('apollo-io')) && request.exclude?.includes('apollo-io') !== true;
+  return effectiveDepth(request.config.people, request.people, apollo.enabled && apollo.apiKey !== null && isAllowed);
+}
+
+/** True when a provider is worth running for people alone. */
+function isWantedForPeople(name: ProviderName, depth: PeopleDepth): boolean {
+  return depth !== 'none' && PROVIDER_DECLARATIONS[name].suppliesPeople;
+}
+
 /** Builds the knowledge handed to the next provider from a provisional score. */
-function knowledgeFrom(query: Query, score: ScoreResult): Knowledge {
+function knowledgeFrom(query: Query, score: ScoreResult, people: PeopleDepth): Knowledge {
   const fields: Knowledge['fields'] = {};
   const settled = new Set<FieldName>();
   for (const field of FIELD_NAMES) {
@@ -83,7 +100,7 @@ function knowledgeFrom(query: Query, score: ScoreResult): Knowledge {
       settled.add(field);
     }
   }
-  return { query, fields, settled };
+  return { query, fields, settled, people };
 }
 
 /** Orders providers: by stage, free before metered, then best priority for the requested fields, then by name order. */
@@ -104,7 +121,7 @@ function runOrder(config: Config, requested: ReadonlySet<FieldName>): ProviderNa
 }
 
 /** Reports a provider that can't run whatever is found: excluded, disabled, unconfigured, unwanted or unavailable. */
-function staticSkip(name: ProviderName, request: LookupRequest, requested: ReadonlySet<FieldName>, available: ReadonlySet<ProviderName>): ProviderReport | null {
+function staticSkip(name: ProviderName, request: LookupRequest, requested: ReadonlySet<FieldName>, available: ReadonlySet<ProviderName>, depth: PeopleDepth): ProviderReport | null {
   const declaration = PROVIDER_DECLARATIONS[name];
   const settings = request.config.providers[name];
   const skip = (status: ProviderRunStatus, reason: string): ProviderReport => (
@@ -117,7 +134,7 @@ function staticSkip(name: ProviderName, request: LookupRequest, requested: Reado
     report = skip('skipped', 'disabled in config');
   } else if (declaration.credentialVariable !== null && settings.apiKey === null) {
     report = skip('not_configured', `set ${declaration.credentialVariable}`);
-  } else if (!declaration.supplies.some((field) => requested.has(field))) {
+  } else if (!declaration.supplies.some((field) => requested.has(field)) && !isWantedForPeople(name, depth)) {
     report = skip('skipped', 'fields not requested');
   } else if (!available.has(name)) {
     report = skip('skipped', 'not available in this version');
@@ -139,12 +156,13 @@ export async function runLookup(request: LookupRequest): Promise<LookupOutcome> 
   const waiting = new Map<ProviderName, string>();
   const warnings: string[] = [];
   const secrets = configuredSecrets(config);
+  const depth = lookupDepth(request);
   let score = scoreLookup(records, query, anchor, config.priority);
-  let knowledge = knowledgeFrom(query, score);
+  let knowledge = knowledgeFrom(query, score, depth);
 
   const order = runOrder(config, requested);
   for (const name of order) {
-    const report = staticSkip(name, request, requested, new Set(implementations.keys()));
+    const report = staticSkip(name, request, requested, new Set(implementations.keys()), depth);
     if (report !== null) {
       reports.set(name, report);
     }
@@ -165,7 +183,7 @@ export async function runLookup(request: LookupRequest): Promise<LookupOutcome> 
       skip('skipped', readiness.reason);
     } else if (readiness.state === 'waiting') {
       waiting.set(name, readiness.reason);
-    } else if (metered && config.skipSettled && wanted.every((field) => knowledge.settled.has(field))) {
+    } else if (metered && config.skipSettled && wanted.every((field) => knowledge.settled.has(field)) && !isWantedForPeople(name, depth)) {
       skip('skipped', 'fields already settled');
     } else if (meter.remaining() < 1) {
       skip('skipped', 'over budget');
@@ -238,7 +256,7 @@ export async function runLookup(request: LookupRequest): Promise<LookupOutcome> 
         calls: meter.calls + webMeter.calls, cached_calls: meter.cachedCalls + webMeter.cachedCalls, metered_calls: metered ? meter.calls : 0, metered,
       });
       score = scoreLookup(records, query, anchor, config.priority);
-      knowledge = knowledgeFrom(query, score);
+      knowledge = knowledgeFrom(query, score, depth);
     }
   };
 
@@ -282,6 +300,7 @@ export async function runLookup(request: LookupRequest): Promise<LookupOutcome> 
 
   return {
     query,
+    people: depth,
     records,
     reports: PROVIDER_NAMES.map((name) => reports.get(name)).filter((report) => report !== undefined),
     score,
@@ -333,12 +352,13 @@ export function planLookup(request: LookupRequest): { providers: PlannedProvider
   const planned = new Map<ProviderName, PlannedProvider>();
   const waiting = new Set<ProviderName>();
   let remaining = config.budgets.meteredCallsPerLookup;
-  let knowledge: Knowledge = { query, fields: query.website === null ? {} : { website: query.website }, settled: new Set() };
+  const depth = lookupDepth(request);
+  let knowledge: Knowledge = { query, fields: query.website === null ? {} : { website: query.website }, settled: new Set(), people: depth };
 
   const plan = (name: ProviderName, isLatePass: boolean): void => {
     const declaration = PROVIDER_DECLARATIONS[name];
     const provider = implementations.get(name);
-    const skipped = staticSkip(name, request, requested, available);
+    const skipped = staticSkip(name, request, requested, available, depth);
     const line = (status: PlannedProvider['status'], reason: string | null, maxCalls = 0): PlannedProvider => (
       { name, stage: declaration.stage, status, reason, metered: declaration.metered, maxCalls }
     );
