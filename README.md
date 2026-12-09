@@ -16,7 +16,7 @@ always give the same answer.
 
 **Status:** 1.0. `web-fetch`, Google Places and Brave Search have all been checked against the
 live services, and the output follows semantic versioning ([docs/output.md](docs/output.md#versioning)).
-Apollo.io and people ([docs/people.md](docs/people.md)) are new, and not yet checked against the live service.
+Apollo.io and people ([docs/people.md](docs/people.md)) are new in 1.2, and have been checked against the live service.
 
 ```sh
 npm install -g @headwall/compfinder

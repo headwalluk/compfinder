@@ -274,7 +274,8 @@ happens when the people depth isn't `none`, which needs an `apollo-io` key or a 
 setting.
 
 1.2 added `credits` to each provider, `query.people_held_back`, each person's `ids` and `scope`,
-and the `person_apollo_id` and `person_scope` CSV columns.
+and the `person_apollo_id` and `person_scope` CSV columns. Schema 1.1 was never released on its
+own: package 1.2.0 was the first to carry people, at schema 1.2.
 
 The package itself follows semantic versioning on the same terms. Within 1.x, these only grow:
 rule IDs, warnings, provider statuses, `cause` values, error codes, optional fields, CLI options

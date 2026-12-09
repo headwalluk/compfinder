@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-09
+
 ### Changed
 
 - Brave Search leaves a trailing "Ltd", "Ltd." or "Limited" out of the name it searches for, so
@@ -32,11 +34,11 @@ All notable changes to this project are documented here. The format follows
   Apollo's people search and enrichment. New settings `providers.apollo-io.max_people` and
   `providers.apollo-io.seniorities`. New rules `person.independent-agreement`,
   `person.single-structured`, `person.masked` and `person.brand-cap`.
-- Schema 1.1: `people` and `query.people` in the JSON result, and `person_` columns at the end
+- Schema 1.2 (schema 1.1 was never released on its own): `people` and `query.people` in the JSON result, and `person_` columns at the end
   of the CSV. A lookup with people has one CSV row per person (docs/output.md, Versioning).
   The library exports `PEOPLE_DEPTHS`, `SENIORITIES`, `PeopleDepth`, `Seniority` and
   `OutputPerson`.
-- Schema 1.2, for callers that store people and pay for them:
+- Also in schema 1.2, for callers that store people and pay for them:
   - `credits` on each provider: the Apollo credits a lookup spent (1 for the organisation, plus
     what the people enrichment reports it consumed, fractions included); `null` for providers
     billed by the call. If the enrichment fails or runs out of budget, the search's masked
@@ -247,7 +249,8 @@ All notable changes to this project are documented here. The format follows
 - A Google Maps `?cid=` link in a site's schema (`hasMap` or `sameAs`) links the site to Google's
   listing for the same place, so they agree even when their phone or address differs.
 
-[Unreleased]: https://github.com/headwalluk/compfinder/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/headwalluk/compfinder/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/headwalluk/compfinder/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/headwalluk/compfinder/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/headwalluk/compfinder/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/headwalluk/compfinder/releases/tag/v1.0.0
