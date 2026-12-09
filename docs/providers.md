@@ -49,7 +49,7 @@ Reads the business's own pages. It needs no key, and it's free.
 | Open Graph and Twitter tags | the site's name from `og:site_name` (loose evidence), and `og:image` and `twitter:image` as social images |
 | The page title | for a home page asked about, with no `og:site_name`, the part of the title that spells the domain (`… \| ExampleGym` on `examplegym.com`), as the site's name (loose evidence). It isn't taken for an inner page, where a name steers Google's search |
 | `<link rel="icon">`, `apple-touch-icon`, and the web app manifest when the site has no schema.org logo | icons |
-| `tel:` and `mailto:` links, social links | phone, role email and social profiles. These are loose evidence |
+| `tel:` and `mailto:` links, social links | phone, email and social profiles. These are loose evidence |
 | The page text | a postcode, when the page has exactly one |
 | schema.org `Person` nodes the business names (`founder`, `employee`, `member`, `contactPoint`) or that give it as their `worksFor` | people, at the lookup's people depth: name and title, and at `contacts` their own email and LinkedIn profile ([people.md](people.md)) |
 

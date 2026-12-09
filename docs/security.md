@@ -82,16 +82,16 @@ you ask for ([people.md](people.md)). Without an `apollo-io` key or a `people` s
 returns no people at all.
 
 - At depth `names`, a person is a name and job title. At `contacts`, also their work email (only
-  on the business's own domain) and LinkedIn profile. Phone numbers and personal emails are never
-  asked for, and never returned.
+  on the business's own domain) and LinkedIn profile. A person's phone numbers and personal
+  (non-work) emails are never asked for, and never returned.
 - People come only from schema.org `Person` markup tied to the business on its own site, and
   from Apollo's people endpoints. They're never guessed from page text, never cached from
   Apollo, and never written to logs.
 - Outside a `Person` node, the rules below hold at every depth.
-- An email address in `fields.email` is returned only when it's a role address (`info@`, `lettings@`, or a word
-  from the business's name or town, such as `reading@`). Anything else, including
-  `firstname.lastname@` and a lone first name like `jane@`, is counted in `warnings` and never
-  returned.
+- `fields.email` returns the addresses a site publishes. One that isn't a role address
+  (`info@`, `lettings@`, or a word from the business's name or town, such as `reading@`) is
+  marked `kind: possibly-personal`, may be a person's (`firstname.lastname@`, `jane@`), and is
+  for you to keep or drop. A role address is always preferred as the value.
 - A LinkedIn profile under `/in/` belongs to a person. It's counted in `warnings` and never
   returned.
 - `apollo-io` reads only explicit lists of organisation and person fields

@@ -11,7 +11,7 @@ import { displayName } from './people.js';
 import type { AddressValue, BusinessStatus, FieldValues, SourceName } from './types.js';
 
 /** The output contract's version (semver): docs/output.md. */
-export const SCHEMA_VERSION = '1.2';
+export const SCHEMA_VERSION = '1.3';
 
 export interface OutputField {
   value: unknown;

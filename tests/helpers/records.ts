@@ -15,6 +15,7 @@ import type {
   SourceName,
   SourceRecord,
 } from '../../src/lookup/types.js';
+import type { EmailKind } from '../../src/normalise/email.js';
 import { normalisePhone } from '../../src/normalise/phone.js';
 import { normaliseUrl } from '../../src/normalise/url.js';
 import { scoreLookup, type ScoreResult } from '../../src/scoring/index.js';
@@ -43,8 +44,8 @@ export const fact = {
     return { field: 'website', value, quality, reference: { url: value.url, detail: 'test' } };
   },
   placeId: (value: string): Evidence => ({ field: 'place_id', value, quality: 'structured', reference: { recordId: value, detail: 'test' } }),
-  email: (address: string, quality: EvidenceQuality = 'structured'): Evidence => ({
-    field: 'email', value: { address, kind: 'role' }, quality, reference: { detail: 'test' },
+  email: (address: string, quality: EvidenceQuality = 'structured', kind: EmailKind = 'role'): Evidence => ({
+    field: 'email', value: { address, kind }, quality, reference: { detail: 'test' },
   }),
   logo: (sourceUrl: string, source: LogoSource, width: number | null = null): Evidence => ({
     field: 'logo',

@@ -200,9 +200,14 @@ For a list of branches that share one website:
 - **Guess.** A value nothing supports isn't returned, and an unconfirmed one is scored low.
 - **Return people's details you didn't ask for.** People come back only in `people`, at the
   depth set by `people` or `--people` ([people.md](people.md)), and `query.people` says which
-  depth ran. Elsewhere, email addresses that look personal (`jane.smith@…`) and people's social
-  profiles (LinkedIn `/in/` pages) are seen and withheld, and a warning counts them. Role
-  addresses such as `info@`, `hello@` and `sales@` are returned in `fields.email`.
+  depth ran. Elsewhere, people's social profiles (LinkedIn `/in/` pages) are seen and withheld,
+  and a warning counts them.
+
+`fields.email` carries every address the site gives. A role address (`info@`, `hello@`,
+`sales@`) has `kind: role` and is preferred. Any other address, such as `jane.smith@` or an
+unrecognised role like `salesprogression@`, has `kind: possibly-personal`: it's the value only
+when the site gives no role address, and otherwise sits in `conflicts`. Whether to use a
+possibly personal address is the caller's decision.
 - **Get past bot protection** or log in anywhere. It identifies itself, follows `robots.txt`,
   and reads at most a few pages per site.
 - **Fetch private or local addresses.** A URL that resolves to one is refused. See

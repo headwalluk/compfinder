@@ -81,7 +81,7 @@
           "required": ["kind"],
           "properties": {
             "value": { "type": ["string", "null"] },
-            "kind": { "enum": ["role", null] }
+            "kind": { "description": "role: the business's own address, such as info@. possibly-personal: anything else, such as a person's name. Since 1.3.", "enum": ["role", "possibly-personal", null] }
           }
         },
         "logo": {

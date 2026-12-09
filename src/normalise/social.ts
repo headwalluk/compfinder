@@ -15,9 +15,9 @@ const NOT_A_PROFILE = /^\/(?:sharer|share|intent|dialog|plugins|login|signup|hom
 /** LinkedIn pages that belong to organisations; anything else there (/in/) is a person. */
 const LINKEDIN_ORGANISATION_PATH = /^\/(?:company|school|showcase)\/[^/]+/i;
 
-export type SocialParse = { kind: 'profile'; value: SocialValue } | { kind: 'personal' } | { kind: 'none' };
+export type SocialParse = { kind: 'profile'; value: SocialValue } | { kind: 'personal'; profile: string } | { kind: 'none' };
 
-/** Recognises an organisation's social profile URL; a person's profile is reported, never returned. */
+/** Recognises an organisation's social profile URL; a person's profile is reported by its host and path, never returned. */
 export function parseSocialProfile(raw: string): SocialParse {
   let result: SocialParse = { kind: 'none' };
   if (URL.canParse(raw)) {
@@ -27,7 +27,7 @@ export function parseSocialProfile(raw: string): SocialParse {
     const path = url.pathname.replace(/\/+$/, '');
     if (network !== undefined && path !== '' && !NOT_A_PROFILE.test(path) && ['http:', 'https:'].includes(url.protocol)) {
       if (network === 'linkedin' && !LINKEDIN_ORGANISATION_PATH.test(path)) {
-        result = { kind: 'personal' };
+        result = { kind: 'personal', profile: `${host}${path}`.toLowerCase() };
       } else {
         result = { kind: 'profile', value: { network, url: `https://${host === 'twitter.com' ? 'x.com' : host}${path}` } };
       }

@@ -19,7 +19,7 @@ export type EmailKind = 'role' | 'possibly-personal';
 
 export interface EmailValue {
   address: string;
-  kind: 'role';
+  kind: EmailKind;
 }
 
 /** Lower-cases and checks an address, dropping any mailto: and query; null when it isn't one. */

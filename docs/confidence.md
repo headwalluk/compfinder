@@ -156,7 +156,8 @@ addresses by postcode and building number, websites by site, and names compared 
 [Identity](#identity): case, punctuation, word order, connecting words, plain plurals, legal
 suffixes (`Ltd`, `Limited`, `PLC`, `LLP`, `Co`, `Company`, `& Co` and similar) and the spaces
 between words ignored. The
-group with the most independent sources wins.
+group with the most independent sources wins, except that for `email` a role address
+(`kind: role`) always leads a possibly personal one, which is kept in `conflicts`.
 
 | Rule | Score | Applies when |
 |---|---|---|

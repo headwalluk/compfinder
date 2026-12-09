@@ -21,7 +21,7 @@ reading:
 {
   "ok": true,
   "exitCode": 0,
-  "schema_version": "1.2",
+  "schema_version": "1.3",
   "query": {"name":"Example Estates","url":"https://example.com/branches/reading/","address":null,"postcode":null,"phone":null,"place_id":null,"country":"GB","people":"none","people_held_back":null},
   "identity": {"confidence":100,"rules":["identity.input-confirmed"],"reasons":["web-fetch confirms the query's page https://example.com/branches/reading/"],"candidates":[],"business_status":"operational"},
   "fields": {
@@ -98,7 +98,7 @@ And these per field:
 | `website` | The most specific URL known (a branch page beats the home page), without its fragment or tracking parameters (`utm_*`, `gclid`, `fbclid` and similar) | `domain`: the host without `www.` |
 | `address` | `lines`, `town`, `county`, `postcode`, `country_code`, `formatted`, `lat`, `lon` (any part may be `null`). `formatted` is always a one-line address: Google's normalised form when `normalised_by` says so, else the parts joined with commas | `normalised_by`: `google-places-api` when the address shown is Google's normalised form |
 | `phone` | E.164, such as `+441184960000` | `display`: the national format |
-| `email` | A role address, such as `info@` or `reading@` | `kind`: always `role`. Possibly personal addresses are never returned, only counted in `warnings` |
+| `email` | An address the business gives, a role address (`info@`, `reading@`) first | `kind`: `role`, or `possibly-personal` for any other address (`jane.smith@`, or a role word compfinder doesn't know). Since 1.3 |
 | `logo` | `source_url`, `kind` (`logo`, `social-image` or `icon`), `path` once downloaded, `mime`, `width`, `height`, `converted_from` (`svg` when an SVG was converted to PNG) | |
 | `place_id` | A Google place ID | |
 | `socials` | A list of `{ network, url, confidence }`, each scored on its own; `network` is one of `facebook`, `instagram`, `linkedin`, `x`, `youtube`, `tiktok` | The field's confidence is the best profile's |
@@ -267,6 +267,9 @@ Evidence, reasons and the conflicting values themselves are in the JSON output.
 
 The JSON Schema allows additional properties, so a result from a later 1.x release still
 validates against the 1.0 schema.
+
+1.3 returns possibly personal email addresses, with `kind: possibly-personal`, where 1.2 left
+them out and counted them in `warnings`.
 
 1.1 added `people`, `query.people` and the `person_` CSV columns. It's the one minor version
 that changes a CSV's row count: a lookup with people gives one row per person. That only

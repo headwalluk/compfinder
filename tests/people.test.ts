@@ -116,14 +116,14 @@ describe('people: the site', () => {
     assert.deepEqual(result.people.map((person) => [person.name, person.scope]), [['Rita Reading', 'branch']]);
   });
 
-  test('contacts: a Person node\'s own email and LinkedIn; a personal email elsewhere on the page is still withheld', async () => {
+  test('contacts: a Person node\'s own email and LinkedIn; a personal email elsewhere on the page is a field conflict, not a person', async () => {
     const { result } = await find({ variables: { COMPFINDER_PEOPLE: 'contacts' } });
     const jane = result.people.find((person) => person.name === 'Jane Smith');
     assert.deepEqual(jane?.email, { address: 'jane.smith@example.org', status: null });
     assert.equal(jane?.linkedin, 'https://www.linkedin.com/in/jane-smith-example');
     assert.equal(result.fields.email.value, 'hello@example.org');
-    assert.ok(!JSON.stringify(result).includes('chris.brown'));
-    assert.ok(result.warnings.some((warning) => /1 possibly personal email/.test(warning)));
+    assert.ok(result.fields.email.conflicts.some((conflict) => conflict.value === 'chris.brown@example.org'));
+    assert.ok(!JSON.stringify(result.people).includes('chris.brown'));
   });
 });
 

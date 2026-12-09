@@ -61,11 +61,11 @@ describe('web-fetch', () => {
     assert.deepEqual(socials, ['https://facebook.com/exampleestates', 'https://linkedin.com/company/example-estates', 'https://x.com/exampleestates']);
   });
 
-  test('personal email addresses and personal profiles are counted in warnings, never returned', async () => {
+  test('a mailto: link doesn\'t displace a branch\'s structured email; a personal profile is counted in warnings, never returned', async () => {
     const { result } = await find({ url: 'https://example.com/branches/reading/' }, BRANCH_SITE);
-    const output = JSON.stringify(result);
-    assert.doesNotMatch(output, /jane/i);
-    assert.ok(result.warnings.includes('1 possibly personal email address(es) seen on example.com, not returned.'));
+    assert.equal(result.fields.email.value, 'reading@example.com');
+    assert.doesNotMatch(JSON.stringify(result.fields.socials), /jane/i);
+    assert.ok(!result.warnings.some((warning) => /possibly personal email/.test(warning)));
     assert.ok(result.warnings.includes('1 personal social profile(s) seen on example.com, not returned.'));
   });
 

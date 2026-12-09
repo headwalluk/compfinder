@@ -43,8 +43,9 @@ the business. No page is fetched for people alone, and people are never guessed 
 `Person` that isn't tied to the business, such as a blog post's author, is ignored.
 
 At `contacts`, a person's own `email` and LinkedIn profile (`sameAs`) are read from their
-`Person` node. A personal-looking email elsewhere on the page is still withheld, as it always is
-([security.md](security.md)).
+`Person` node. An email elsewhere on the page isn't tied to a person: it's evidence for
+`fields.email`, marked `kind: possibly-personal` when it doesn't look like a role address
+([output.md](output.md)).
 
 ### Apollo.io
 

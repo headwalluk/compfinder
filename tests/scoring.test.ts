@@ -631,6 +631,19 @@ describe('field values', () => {
     const result = score({ url: 'https://example.com/' }, [site, googleBranch]);
     assert.equal(result.fields.address.conflicts.length, 1);
   });
+
+  test('a role email leads a structured, possibly personal one, which is kept as a conflict', () => {
+    const site = record('web-fetch', [fact.name('Example Estates Reading'), fact.email('jane.smith@example.com', 'structured', 'possibly-personal'), fact.email('info@example.com', 'loose')]);
+    const result = score({ url: 'https://example.com/' }, [site]);
+    assert.equal(result.fields.email.value?.address, 'info@example.com');
+    assert.deepEqual(result.fields.email.conflicts.map((conflict) => conflict.value.address), ['jane.smith@example.com']);
+  });
+
+  test('a possibly personal email is returned when the site gives no role address', () => {
+    const site = record('web-fetch', [fact.name('Example Estates Reading'), fact.email('jane.smith@example.com', 'loose', 'possibly-personal')]);
+    const result = score({ url: 'https://example.com/' }, [site]);
+    assert.deepEqual(result.fields.email.value, { address: 'jane.smith@example.com', kind: 'possibly-personal' });
+  });
 });
 
 // Runs last: tests in a file run in order, so every rule test above has marked its rules.

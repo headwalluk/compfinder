@@ -24,10 +24,9 @@ const TITLE_SEPARATOR = /\s+[|\-–—:·•]\s+|\s*[|·•]\s*/u;
 /** Marks a website taken from the page a LocalBusiness block sits on, rather than its own url property. */
 export const PAGE_FALLBACK_DETAIL = 'the page holding the';
 
-/** Counts of things seen but deliberately not returned. */
+/** Things seen but deliberately not returned, each counted once. */
 export interface Withheld {
-  personalEmails: number;
-  personalProfiles: number;
+  personalProfiles: Set<string>;
 }
 
 /** What one business block says: location facts, brand facts, and how it was typed. */
@@ -133,23 +132,21 @@ function logoFrom(value: unknown, pageUrl: string, source: LogoSource, kind: Log
   };
 }
 
-/** Adds an email to evidence when it's a role address; counts it as withheld otherwise. */
-export function addEmail(raw: string, businessWords: readonly string[], quality: EvidenceQuality, detail: string, pageUrl: string, into: Evidence[], withheld: Withheld): void {
+/** Adds an email to evidence, marked as a role address or possibly personal. */
+export function addEmail(raw: string, businessWords: readonly string[], quality: EvidenceQuality, detail: string, pageUrl: string, into: Evidence[]): void {
   const address = normaliseEmail(raw);
-  if (address !== null && classifyEmail(address, businessWords) === 'role') {
-    into.push({ field: 'email', value: { address, kind: 'role' }, quality, reference: { url: pageUrl, detail } });
-  } else if (address !== null) {
-    withheld.personalEmails += 1;
+  if (address !== null) {
+    into.push({ field: 'email', value: { address, kind: classifyEmail(address, businessWords) }, quality, reference: { url: pageUrl, detail } });
   }
 }
 
-/** Adds a social profile to evidence; a person's profile is counted as withheld. */
+/** Adds a social profile to evidence; a person's profile is recorded as withheld. */
 export function addSocial(raw: string, quality: EvidenceQuality, detail: string, pageUrl: string, into: Evidence[], withheld: Withheld): void {
   const parsed = parseSocialProfile(raw);
   if (parsed.kind === 'profile') {
     into.push({ field: 'socials', value: parsed.value, quality, reference: { url: pageUrl, detail } });
   } else if (parsed.kind === 'personal') {
-    withheld.personalProfiles += 1;
+    withheld.personalProfiles.add(parsed.profile);
   }
 }
 
@@ -177,7 +174,7 @@ export function blockEvidence(block: BusinessBlock, page: ParsedPage, countryCod
     }
   }
   for (const email of allTexts(properties.email)) {
-    addEmail(email, businessWords, 'structured', detail, page.url, block.isLocalBusiness || address !== null ? location : brand, withheld);
+    addEmail(email, businessWords, 'structured', detail, page.url, block.isLocalBusiness || address !== null ? location : brand);
   }
   const blockUrl = firstText(properties.url, 'url');
   const website = blockUrl === null ? null : normaliseUrl(resolveUrl(blockUrl, page.baseUrl) ?? blockUrl);
@@ -339,7 +336,7 @@ export function looseEvidence(page: ParsedPage, countryCode: string, businessWor
         location.push({ field: 'phone', value: phone, quality: 'loose', reference: { url: page.url, detail: 'tel: link' } });
       }
     } else if (/^mailto:/i.test(link.url)) {
-      addEmail(link.url, businessWords, 'loose', 'mailto: link', page.url, location, withheld);
+      addEmail(link.url, businessWords, 'loose', 'mailto: link', page.url, location);
     } else {
       addSocial(link.url, 'loose', 'link on the page', page.url, brand, withheld);
     }

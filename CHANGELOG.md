@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Email addresses that don't look like role addresses are returned rather than withheld, as
+  `fields.email` with `kind: possibly-personal` (schema 1.3). A role address still leads; the
+  others sit in `conflicts`, and one is the value only when the site gives no role address. The
+  "possibly personal email address(es)" warning is gone. In the recorded test sets, four
+  lookups with no email now have one (`law@`, `sales.york@`, `info.<branch>@`), each a business
+  address the role-word check didn't recognise.
+- The "personal social profile(s)" warning counts each profile once, where it counted every
+  link to it on every page read.
+
 ## [1.2.0] - 2026-12-09
 
 ### Changed

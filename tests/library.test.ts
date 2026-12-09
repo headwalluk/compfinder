@@ -50,7 +50,7 @@ describe('library: createFinder', () => {
   test('find returns the same result the CLI prints as JSON', async () => {
     const finder = testFinder();
     const result = await finder.find({ name: 'Example Estates', url: `${baseUrl}/branches/reading/` }, { noDownload: true });
-    assert.equal(result.schema_version, '1.2');
+    assert.equal(result.schema_version, '1.3');
     assert.equal(result.identity.confidence, 100);
     assert.equal(result.fields.phone.value, '+441184960000');
     assert.equal(result.error, null);

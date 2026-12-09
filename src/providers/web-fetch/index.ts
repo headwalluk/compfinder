@@ -377,7 +377,7 @@ export function createWebFetchProvider(options: WebFetchOptions): Provider {
     async run(knowledge: Knowledge, context: ProviderContext): Promise<SourceRecord[]> {
       const website = (knowledge.query.website ?? knowledge.fields.website) as WebsiteValue;
       const countryCode = knowledge.query.country;
-      const withheld: Withheld = { personalEmails: 0, personalProfiles: 0 };
+      const withheld: Withheld = { personalProfiles: new Set() };
       const startUrl = new URL(website.url);
       const robotsRefusal = await robotsGate(startUrl.origin, options.honourRobots, context);
       const startRefusal = await robotsRefusal(startUrl);
@@ -524,11 +524,8 @@ export function createWebFetchProvider(options: WebFetchOptions): Provider {
           ...(listedPages.length === 0 ? {} : { listedPages }), ...(isPageMoved ? { movedTo: start.url } : {}),
         });
       }
-      if (withheld.personalEmails > 0) {
-        context.warn(`${withheld.personalEmails} possibly personal email address(es) seen on ${site}, not returned.`);
-      }
-      if (withheld.personalProfiles > 0) {
-        context.warn(`${withheld.personalProfiles} personal social profile(s) seen on ${site}, not returned.`);
+      if (withheld.personalProfiles.size > 0) {
+        context.warn(`${withheld.personalProfiles.size} personal social profile(s) seen on ${site}, not returned.`);
       }
       return redirectedFrom === null ? records : records.map((record) => ({ ...record, redirectedFrom }));
     },

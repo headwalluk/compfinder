@@ -117,12 +117,19 @@ function specificity<Field extends FieldName>(field: Field, group: ValueGroup<Fi
   return field === 'name' && first !== undefined ? new Set(nameTokens(first.value as string)).size : 0;
 }
 
+/** 0 for a role email, 1 for a possibly personal one, so the business's own address leads; 0 for other fields. */
+function roleRank<Field extends FieldName>(field: Field, group: ValueGroup<Field>): number {
+  const first = group.items[0];
+  return field === 'email' && first !== undefined && (first.value as FieldValues['email']).kind !== 'role' ? 1 : 0;
+}
+
 /** Orders value groups for a field, best first (docs/confidence.md: fields). */
 function compareGroups<Field extends FieldName>(field: Field, first: ValueGroup<Field>, second: ValueGroup<Field>): number {
   const canonical = (group: ValueGroup<Field>): string => (group.items[0] === undefined ? '' : canonicalValue(field, group.items[0].value));
   const isNameClash = field === 'name' && first.items[0] !== undefined && second.items[0] !== undefined
     && compareNames(first.items[0].value as string, second.items[0].value as string) === 'incompatible';
-  return second.origins.length - first.origins.length
+  return roleRank(field, first) - roleRank(field, second)
+    || second.origins.length - first.origins.length
     || Number(second.isStructured) - Number(first.isStructured)
     || (isNameClash ? Number(second.hasQuery) - Number(first.hasQuery) : 0)
     || specificity(field, second) - specificity(field, first)
