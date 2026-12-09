@@ -11,7 +11,7 @@ import { ROBOTS_PRODUCT_TOKEN } from '../../net/user-agent.js';
 import type { Knowledge, Provider, ProviderContext, Readiness } from '../contract.js';
 import { PROVIDER_DECLARATIONS } from '../declarations.js';
 import { parsePage, type ParsedPage } from './document.js';
-import { blockEvidence, blockPeople, looseEvidence, manifestEvidence, metaEvidence, PAGE_FALLBACK_DETAIL, TITLE_NAME_DETAIL, type Withheld } from './evidence.js';
+import { blockEvidence, blockPeople, looseEvidence, manifestEvidence, metaEvidence, PAGE_FALLBACK_DETAIL, TITLE_NAME_DETAIL } from './evidence.js';
 import { challengeName, isProtected503, isUnreadable, REFUSING_STATUSES, selectPages } from './pages.js';
 import { jsonLdBlocks, microdataBlocks } from './structured.js';
 
@@ -256,7 +256,7 @@ function withoutPlaceFacts(evidence: readonly Evidence[]): Evidence[] {
 }
 
 /** Extracts everything web-fetch reads from one page. */
-function readPage(page: ParsedPage, countryCode: string, minimumTextChars: number, withheld: Withheld, depth: PeopleDepth): PageResult {
+function readPage(page: ParsedPage, countryCode: string, minimumTextChars: number, depth: PeopleDepth): PageResult {
   const { blocks } = jsonLdBlocks(page);
   const allBlocks = [...blocks, ...microdataBlocks(page)];
   const locations: PageResult['locations'] = [];
@@ -264,7 +264,7 @@ function readPage(page: ParsedPage, countryCode: string, minimumTextChars: numbe
   const people: PersonEvidence[] = [];
   const businessWords: string[] = [];
   for (const block of allBlocks) {
-    const evidence = blockEvidence(block, page, countryCode, withheld);
+    const evidence = blockEvidence(block, page, countryCode);
     const blockPeopleRead = blockPeople(block, page, depth);
     if (evidence.location.length > 0) {
       locations.push({ evidence: evidence.location, isLocalBusiness: evidence.isLocalBusiness, mapsCids: evidence.mapsCids, people: blockPeopleRead });
@@ -291,7 +291,7 @@ function readPage(page: ParsedPage, countryCode: string, minimumTextChars: numbe
     page,
     locations,
     brand: [...brand, ...meta.brand],
-    loose: looseEvidence(page, countryCode, businessWords, withheld),
+    loose: looseEvidence(page, countryCode, businessWords),
     manifestUrl: meta.manifestUrl,
     isUnreadable: isUnreadable(page, allBlocks.length, minimumTextChars),
     people,
@@ -377,7 +377,6 @@ export function createWebFetchProvider(options: WebFetchOptions): Provider {
     async run(knowledge: Knowledge, context: ProviderContext): Promise<SourceRecord[]> {
       const website = (knowledge.query.website ?? knowledge.fields.website) as WebsiteValue;
       const countryCode = knowledge.query.country;
-      const withheld: Withheld = { personalProfiles: new Set() };
       const startUrl = new URL(website.url);
       const robotsRefusal = await robotsGate(startUrl.origin, options.honourRobots, context);
       const startRefusal = await robotsRefusal(startUrl);
@@ -391,12 +390,12 @@ export function createWebFetchProvider(options: WebFetchOptions): Provider {
       if (redirectedFrom !== null) {
         context.warn(`${website.domain} redirected to ${site}; read ${site} as the business's site.`);
       }
-      const results = [readPage(start, countryCode, options.unreadableTextChars, withheld, knowledge.people)];
+      const results = [readPage(start, countryCode, options.unreadableTextChars, knowledge.people)];
       for (const url of selectPages(start, site, options.maxPages - 1)) {
         if (!results.some((result) => answersQuery(result, knowledge)) && await robotsRefusal(new URL(url)) === null) {
           const page = await fetchPage(url, false, site, context, robotsRefusal);
           if (page !== null) {
-            results.push(readPage(page, countryCode, options.unreadableTextChars, withheld, knowledge.people));
+            results.push(readPage(page, countryCode, options.unreadableTextChars, knowledge.people));
           }
         }
       }
@@ -523,9 +522,6 @@ export function createWebFetchProvider(options: WebFetchOptions): Provider {
           ...(people.length === 0 ? {} : { people }),
           ...(listedPages.length === 0 ? {} : { listedPages }), ...(isPageMoved ? { movedTo: start.url } : {}),
         });
-      }
-      if (withheld.personalProfiles.size > 0) {
-        context.warn(`${withheld.personalProfiles.size} personal social profile(s) seen on ${site}, not returned.`);
       }
       return redirectedFrom === null ? records : records.map((record) => ({ ...record, redirectedFrom }));
     },

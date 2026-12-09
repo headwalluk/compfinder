@@ -14,8 +14,12 @@ All notable changes to this project are documented here. The format follows
   "possibly personal email address(es)" warning is gone. In the recorded test sets, four
   lookups with no email now have one (`law@`, `sales.york@`, `info.<branch>@`), each a business
   address the role-word check didn't recognise.
-- The "personal social profile(s)" warning counts each profile once, where it counted every
-  link to it on every page read.
+- LinkedIn `/in/` profiles a site links to are returned in `fields.socials`, rather than
+  withheld, and every profile has a `kind`: `person` for those, `business` for the rest
+  (schema 1.3). Linked from a business's own site, such a profile is usually the owner's or a
+  sole trader's. The "personal social profile(s)" warning is gone. Other LinkedIn pages that
+  are neither (`/feed/`) are still not profiles. In the recorded test sets, five profiles were
+  added, and no score changed.
 
 ## [1.2.0] - 2026-12-09
 

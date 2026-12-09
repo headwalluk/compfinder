@@ -12,12 +12,14 @@ const NETWORK_HOSTS: ReadonlyArray<[SocialNetwork, readonly string[]]> = [
 ];
 /** Paths that share or log in rather than name a profile. */
 const NOT_A_PROFILE = /^\/(?:sharer|share|intent|dialog|plugins|login|signup|home|search|hashtag|watch|embed|tr|privacy|legal|help|policies|about|explore)(?:[/.?]|$)/i;
-/** LinkedIn pages that belong to organisations; anything else there (/in/) is a person. */
+/** LinkedIn pages that belong to organisations. */
 const LINKEDIN_ORGANISATION_PATH = /^\/(?:company|school|showcase)\/[^/]+/i;
+/** LinkedIn pages that belong to a person. */
+const LINKEDIN_PERSON_PATH = /^\/(?:in|pub)\/[^/]+/i;
 
-export type SocialParse = { kind: 'profile'; value: SocialValue } | { kind: 'personal'; profile: string } | { kind: 'none' };
+export type SocialParse = { kind: 'profile'; value: SocialValue } | { kind: 'none' };
 
-/** Recognises an organisation's social profile URL; a person's profile is reported by its host and path, never returned. */
+/** Recognises a social profile URL, marking a LinkedIn person's profile as kind person. */
 export function parseSocialProfile(raw: string): SocialParse {
   let result: SocialParse = { kind: 'none' };
   if (URL.canParse(raw)) {
@@ -26,10 +28,10 @@ export function parseSocialProfile(raw: string): SocialParse {
     const network = NETWORK_HOSTS.find(([, hosts]) => hosts.includes(host))?.[0];
     const path = url.pathname.replace(/\/+$/, '');
     if (network !== undefined && path !== '' && !NOT_A_PROFILE.test(path) && ['http:', 'https:'].includes(url.protocol)) {
-      if (network === 'linkedin' && !LINKEDIN_ORGANISATION_PATH.test(path)) {
-        result = { kind: 'personal', profile: `${host}${path}`.toLowerCase() };
-      } else {
-        result = { kind: 'profile', value: { network, url: `https://${host === 'twitter.com' ? 'x.com' : host}${path}` } };
+      const isPerson = network === 'linkedin' && LINKEDIN_PERSON_PATH.test(path);
+      if (network !== 'linkedin' || isPerson || LINKEDIN_ORGANISATION_PATH.test(path)) {
+        const url = `https://${host === 'twitter.com' ? 'x.com' : host}${path}`;
+        result = { kind: 'profile', value: { network, url, kind: isPerson ? 'person' : 'business' } };
       }
     }
   }

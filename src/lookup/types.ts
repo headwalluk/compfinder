@@ -43,9 +43,14 @@ export interface LogoValue {
 export const SOCIAL_NETWORKS = ['facebook', 'instagram', 'linkedin', 'x', 'youtube', 'tiktok'] as const;
 export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
 
+/** business: any profile but a person's; person: a LinkedIn /in/ profile, often a sole trader's (docs/output.md). */
+export const SOCIAL_KINDS = ['business', 'person'] as const;
+export type SocialKind = (typeof SOCIAL_KINDS)[number];
+
 export interface SocialValue {
   network: SocialNetwork;
   url: string;
+  kind: SocialKind;
 }
 
 /** The value type of each field. */

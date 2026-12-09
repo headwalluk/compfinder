@@ -58,15 +58,16 @@ describe('web-fetch', () => {
     assert.equal((result.fields.logo.value as { source_url: string }).source_url, 'https://example.com/img/logo.svg');
     assert.equal(result.fields.logo.confidence, 100);
     const socials = (result.fields.socials.value as Array<{ url: string }>).map((social) => social.url);
-    assert.deepEqual(socials, ['https://facebook.com/exampleestates', 'https://linkedin.com/company/example-estates', 'https://x.com/exampleestates']);
+    assert.deepEqual(socials, ['https://facebook.com/exampleestates', 'https://linkedin.com/company/example-estates', 'https://linkedin.com/in/jane-smith-example', 'https://x.com/exampleestates']);
   });
 
-  test('a mailto: link doesn\'t displace a branch\'s structured email; a personal profile is counted in warnings, never returned', async () => {
+  test('a mailto: link doesn\'t displace a branch\'s structured email; a LinkedIn person\'s profile is returned as kind person', async () => {
     const { result } = await find({ url: 'https://example.com/branches/reading/' }, BRANCH_SITE);
     assert.equal(result.fields.email.value, 'reading@example.com');
-    assert.doesNotMatch(JSON.stringify(result.fields.socials), /jane/i);
-    assert.ok(!result.warnings.some((warning) => /possibly personal email/.test(warning)));
-    assert.ok(result.warnings.includes('1 personal social profile(s) seen on example.com, not returned.'));
+    const socials = result.fields.socials.value as Array<{ url: string; kind: string }>;
+    assert.ok(socials.some((social) => social.url === 'https://linkedin.com/in/jane-smith-example' && social.kind === 'person'));
+    assert.ok(socials.some((social) => social.url === 'https://linkedin.com/company/example-estates' && social.kind === 'business'));
+    assert.ok(!result.warnings.some((warning) => /personal/.test(warning)));
   });
 
   test('a chain\'s home page with no location: the identity is the head office, and a warning says so', async () => {

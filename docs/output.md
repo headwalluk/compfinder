@@ -101,7 +101,7 @@ And these per field:
 | `email` | An address the business gives, a role address (`info@`, `reading@`) first | `kind`: `role`, or `possibly-personal` for any other address (`jane.smith@`, or a role word compfinder doesn't know). Since 1.3 |
 | `logo` | `source_url`, `kind` (`logo`, `social-image` or `icon`), `path` once downloaded, `mime`, `width`, `height`, `converted_from` (`svg` when an SVG was converted to PNG) | |
 | `place_id` | A Google place ID | |
-| `socials` | A list of `{ network, url, confidence }`, each scored on its own; `network` is one of `facebook`, `instagram`, `linkedin`, `x`, `youtube`, `tiktok` | The field's confidence is the best profile's |
+| `socials` | A list of `{ network, url, kind, confidence }`, each scored on its own; `network` is one of `facebook`, `instagram`, `linkedin`, `x`, `youtube`, `tiktok`. `kind` is `person` for a LinkedIn `/in/` profile (often a sole trader's or the owner's) and `business` for any other; since 1.3 | The field's confidence is the best profile's |
 
 UK postcodes are in capitals with one space. URLs always have their scheme.
 
@@ -268,8 +268,9 @@ Evidence, reasons and the conflicting values themselves are in the JSON output.
 The JSON Schema allows additional properties, so a result from a later 1.x release still
 validates against the 1.0 schema.
 
-1.3 returns possibly personal email addresses, with `kind: possibly-personal`, where 1.2 left
-them out and counted them in `warnings`.
+1.3 returns possibly personal email addresses, with `kind: possibly-personal`, and LinkedIn
+`/in/` profiles in `socials`, with `kind: person`. 1.2 left both out and counted them in
+`warnings`.
 
 1.1 added `people`, `query.people` and the `person_` CSV columns. It's the one minor version
 that changes a CSV's row count: a lookup with people gives one row per person. That only

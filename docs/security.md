@@ -92,8 +92,8 @@ returns no people at all.
   (`info@`, `lettings@`, or a word from the business's name or town, such as `reading@`) is
   marked `kind: possibly-personal`, may be a person's (`firstname.lastname@`, `jane@`), and is
   for you to keep or drop. A role address is always preferred as the value.
-- A LinkedIn profile under `/in/` belongs to a person. It's counted in `warnings` and never
-  returned.
+- A LinkedIn profile under `/in/` that the site links to is returned in `fields.socials` with
+  `kind: person`, for you to keep or drop.
 - `apollo-io` reads only explicit lists of organisation and person fields
   ([providers.md](providers.md#apollo-io)). It calls a people endpoint only at a people depth,
   never asks for phones or personal emails, and never reads people inside the organisation

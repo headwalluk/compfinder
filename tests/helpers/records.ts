@@ -58,7 +58,7 @@ export const fact = {
     reference: { url: sourceUrl, detail: `${source} logo` },
   }),
   social: (network: SocialNetwork, url: string, quality: EvidenceQuality = 'structured'): Evidence => ({
-    field: 'socials', value: { network, url }, quality, reference: { detail: 'test' },
+    field: 'socials', value: { network, url, kind: 'business' }, quality, reference: { detail: 'test' },
   }),
 };
 

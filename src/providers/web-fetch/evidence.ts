@@ -24,10 +24,6 @@ const TITLE_SEPARATOR = /\s+[|\-–—:·•]\s+|\s*[|·•]\s*/u;
 /** Marks a website taken from the page a LocalBusiness block sits on, rather than its own url property. */
 export const PAGE_FALLBACK_DETAIL = 'the page holding the';
 
-/** Things seen but deliberately not returned, each counted once. */
-export interface Withheld {
-  personalProfiles: Set<string>;
-}
 
 /** What one business block says: location facts, brand facts, and how it was typed. */
 export interface BlockEvidence {
@@ -140,18 +136,16 @@ export function addEmail(raw: string, businessWords: readonly string[], quality:
   }
 }
 
-/** Adds a social profile to evidence; a person's profile is recorded as withheld. */
-export function addSocial(raw: string, quality: EvidenceQuality, detail: string, pageUrl: string, into: Evidence[], withheld: Withheld): void {
+/** Adds a social profile to evidence. */
+export function addSocial(raw: string, quality: EvidenceQuality, detail: string, pageUrl: string, into: Evidence[]): void {
   const parsed = parseSocialProfile(raw);
   if (parsed.kind === 'profile') {
     into.push({ field: 'socials', value: parsed.value, quality, reference: { url: pageUrl, detail } });
-  } else if (parsed.kind === 'personal') {
-    withheld.personalProfiles.add(parsed.profile);
   }
 }
 
 /** Reads one schema.org business block into location and brand evidence. */
-export function blockEvidence(block: BusinessBlock, page: ParsedPage, countryCode: string, withheld: Withheld): BlockEvidence {
+export function blockEvidence(block: BusinessBlock, page: ParsedPage, countryCode: string): BlockEvidence {
   const properties = block.properties;
   const detail = `${block.types[0] ?? 'Organization'} ${block.syntax === 'json-ld' ? 'JSON-LD' : 'microdata'}`;
   const reference = { url: page.url, detail };
@@ -191,7 +185,7 @@ export function blockEvidence(block: BusinessBlock, page: ParsedPage, countryCod
     brand.push(logo);
   }
   for (const sameAs of allTexts(properties.sameAs)) {
-    addSocial(sameAs, 'structured', `${detail} sameAs`, page.url, brand, withheld);
+    addSocial(sameAs, 'structured', `${detail} sameAs`, page.url, brand);
   }
   const mapsCids = [...new Set([...allTexts(properties.hasMap), ...allTexts(properties.sameAs)].map(mapsCid).filter((cid) => cid !== null))];
   return { location, brand, isLocalBusiness: block.isLocalBusiness, hasAddress: address !== null, mapsCids };
@@ -326,7 +320,7 @@ export function manifestEvidence(manifestText: string, manifestUrl: string): Evi
 }
 
 /** Loose facts from a page's links and text: tel: and mailto: links, social links, and a lone postcode. */
-export function looseEvidence(page: ParsedPage, countryCode: string, businessWords: readonly string[], withheld: Withheld): { location: Evidence[]; brand: Evidence[] } {
+export function looseEvidence(page: ParsedPage, countryCode: string, businessWords: readonly string[]): { location: Evidence[]; brand: Evidence[] } {
   const location: Evidence[] = [];
   const brand: Evidence[] = [];
   for (const link of page.links) {
@@ -338,7 +332,7 @@ export function looseEvidence(page: ParsedPage, countryCode: string, businessWor
     } else if (/^mailto:/i.test(link.url)) {
       addEmail(link.url, businessWords, 'loose', 'mailto: link', page.url, location);
     } else {
-      addSocial(link.url, 'loose', 'link on the page', page.url, brand, withheld);
+      addSocial(link.url, 'loose', 'link on the page', page.url, brand);
     }
   }
   const postcodes = countryRules(countryCode).findPostcodes(page.visibleText);

@@ -146,7 +146,7 @@ function outputField(result: FieldResult<FieldName>, isExplain: boolean): Output
   let extras: Record<string, unknown> = emptyExtras(field);
   if (field === 'socials') {
     const profiles = (result as FieldResult<'socials'>).value;
-    shapedValue = profiles.map((profile) => ({ network: profile.value.network, url: profile.value.url, confidence: profile.confidence }));
+    shapedValue = profiles.map((profile) => ({ network: profile.value.network, url: profile.value.url, kind: profile.value.kind, confidence: profile.confidence }));
   } else {
     const shaped = shapeValue(field, result.value);
     shapedValue = shaped.value;

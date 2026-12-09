@@ -6,6 +6,7 @@ import { classifyEmail, normaliseEmail } from '../src/normalise/email.js';
 import { mapsCid } from '../src/normalise/maps.js';
 import { compareNames, compareQueryName, comparableName, isOneEditApart } from '../src/normalise/name.js';
 import { normalisePhone } from '../src/normalise/phone.js';
+import { parseSocialProfile } from '../src/normalise/social.js';
 import { decodeEscapes, sanitiseText, TEXT_LIMITS } from '../src/normalise/text.js';
 import { isRelatedPath, isSameSite, isSiteRoot, normaliseUrl, pagePath, sharesPlaceWord } from '../src/normalise/url.js';
 
@@ -170,6 +171,22 @@ describe('email addresses', () => {
     assert.equal(classifyEmail('reading@example.com', ['Reading']), 'role');
     assert.equal(classifyEmail('jane.smith@example.com', ['Example Estates']), 'possibly-personal');
     assert.equal(classifyEmail('paul@example.com', ['Example Estates']), 'possibly-personal');
+  });
+});
+
+describe('social profiles', () => {
+  test('a LinkedIn /in/ profile is kind person; a company page and other networks are kind business', () => {
+    assert.deepEqual(parseSocialProfile('https://www.linkedin.com/in/alastairsaville/'),
+      { kind: 'profile', value: { network: 'linkedin', url: 'https://linkedin.com/in/alastairsaville', kind: 'person' } });
+    assert.deepEqual(parseSocialProfile('https://uk.linkedin.com/company/example-estates'),
+      { kind: 'profile', value: { network: 'linkedin', url: 'https://uk.linkedin.com/company/example-estates', kind: 'business' } });
+    assert.deepEqual(parseSocialProfile('https://twitter.com/ExampleEstates/'),
+      { kind: 'profile', value: { network: 'x', url: 'https://x.com/ExampleEstates', kind: 'business' } });
+  });
+
+  test('a LinkedIn page that is neither a person nor an organisation, and a share link, are not profiles', () => {
+    assert.deepEqual(parseSocialProfile('https://www.linkedin.com/feed/'), { kind: 'none' });
+    assert.deepEqual(parseSocialProfile('https://www.facebook.com/sharer/sharer.php?u=x'), { kind: 'none' });
   });
 });
 
