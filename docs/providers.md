@@ -193,7 +193,9 @@ Apollo.io organisation enrichment, by the website's domain, and the people at th
 when the lookup's people depth asks ([people.md](people.md)). It runs last (the enrich stage),
 once a website is known. The organisation is one metered call, which costs one Apollo credit; at
 depth `names` a free people search adds a second call, and at `contacts` an enrichment of those
-people adds a third, at one credit per person.
+people adds a third, at one credit per person. The result's `credits` on `apollo-io` counts what
+was spent: 1 for an organisation found, plus the credits the enrichment reports it consumed. At
+`contacts`, the enrichment waits for a confirmed website ([people.md](people.md#paying-only-for-the-right-business)).
 
 - **Explicit field lists.** From the organisation it reads only name, website, phone, street
   address, town, county, postcode, country, and LinkedIn company, Facebook and X profiles. From

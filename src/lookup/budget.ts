@@ -35,6 +35,8 @@ export class CallMeter {
   calls = 0;
   /** Requests answered from the cache: they cost nothing and aren't in calls. */
   cachedCalls = 0;
+  /** Credits the API reports it charged, for a provider that counts them (declaration countsCredits). */
+  credits = 0;
 
   constructor(isMetered: boolean, budgets: readonly CallBudget[]) {
     this.isMetered = isMetered;
@@ -44,6 +46,11 @@ export class CallMeter {
   /** Metered calls this provider may still make. */
   remaining(): number {
     return this.isMetered ? Math.min(...this.budgets.map((budget) => budget.remaining())) : Number.POSITIVE_INFINITY;
+  }
+
+  /** Adds credits the API charged for a call already made. */
+  addCredits(count: number): void {
+    this.credits += count;
   }
 
   /** Records a call about to be made; throws BudgetExhaustedError if a metered call has no budget left. */

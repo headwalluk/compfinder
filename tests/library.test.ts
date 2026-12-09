@@ -50,7 +50,7 @@ describe('library: createFinder', () => {
   test('find returns the same result the CLI prints as JSON', async () => {
     const finder = testFinder();
     const result = await finder.find({ name: 'Example Estates', url: `${baseUrl}/branches/reading/` }, { noDownload: true });
-    assert.equal(result.schema_version, '1.1');
+    assert.equal(result.schema_version, '1.2');
     assert.equal(result.identity.confidence, 100);
     assert.equal(result.fields.phone.value, '+441184960000');
     assert.equal(result.error, null);
@@ -70,6 +70,16 @@ describe('library: createFinder', () => {
       error instanceof QueryError && error.code === 'input.bad_value' && /people must be one of none, names, contacts/.test(error.message)
     ));
     assert.doesNotThrow(() => finder.plan({ url: 'https://example.com/' }, { people: 'contacts' }));
+  });
+
+  test('seniorities must come from SENIORITIES, and every bad option is listed at once', () => {
+    const finder = testFinder();
+    assert.throws(() => finder.plan({ url: 'https://example.com/' }, { people: 'phones' as never, seniorities: ['manager', 'boss' as never] }), (error: unknown) => (
+      error instanceof QueryError && error.code === 'input.bad_value' && error.problems.length === 2
+      && /seniorities must contain only owner, .*; got "boss"/.test(error.message)
+    ));
+    assert.throws(() => finder.plan({ url: 'https://example.com/' }, { seniorities: [] }), QueryError);
+    assert.doesNotThrow(() => finder.plan({ url: 'https://example.com/' }, { seniorities: ['manager', 'director'] }));
   });
 
   test('untyped input, such as a JSON request body, is checked: unknown keys and non-strings are QueryErrors', () => {

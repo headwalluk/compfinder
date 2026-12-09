@@ -41,8 +41,9 @@ Give at least one of a name or the options below. A URL or a name plus a place w
 | `--fields=a,b` | Only look for these fields, skipping providers that can't supply them |
 | `--providers=a,b` / `--exclude=a,b` | Use only these providers, or all but these |
 | `--people=none\|names\|contacts` | How far to go finding people at the business, overriding the `people` setting. See [people.md](people.md) |
+| `--seniorities=a,b` | Which people Apollo's search looks for (`owner`, `founder`, `c_suite`, `partner`, `vp`, `head`, `director`, `manager`, `senior`, `entry`, `intern`), overriding `providers.apollo-io.seniorities` for this lookup |
 | `--max-metered-calls=N` | Spend at most N metered calls on this lookup (also a setting) |
-| `--dry-run` | Show which providers would run, in what order, and the most metered calls. No calls are made. Text or JSON output only |
+| `--dry-run` | Show which providers would run, in what order, the most metered calls and the most Apollo credits. No calls are made. Text or JSON output only |
 | `--explain` | Include every piece of evidence behind each field (text or JSON output) |
 | `--no-download` | Report logo URLs without downloading them |
 | `--no-cache` | Don't reuse cached responses or logos. A downloaded logo is still stored, because its path is part of the result |

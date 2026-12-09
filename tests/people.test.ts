@@ -5,12 +5,13 @@ import type { PeopleDepth } from '../src/lookup/people.js';
 import type { QueryInput } from '../src/lookup/query.js';
 import { buildResult, type LookupResult } from '../src/lookup/result.js';
 import type { TransportRequest } from '../src/net/transport.js';
-import { APOLLO_ENRICH_URL } from '../src/providers/apollo-io/index.js';
+import { APOLLO_ENRICH_URL, createApolloProvider } from '../src/providers/apollo-io/index.js';
 import { APOLLO_BULK_MATCH_URL, APOLLO_PEOPLE_SEARCH_URL } from '../src/providers/apollo-io/people.js';
 import { builtInProviders } from '../src/providers/registry.js';
 import { fixtureTransport, type FixtureResponse, type FixtureRoute, type FixtureTransport } from './helpers/fixture-transport.js';
 import { makeQuery, testConfig } from './helpers/records.js';
-import { quietLogger } from './helpers/stub-providers.js';
+import { quietLogger, stubProvider } from './helpers/stub-providers.js';
+import { websiteRecord } from '../src/providers/search/common.js';
 
 const APOLLO_KEY = 'test-apollo-key';
 const QUERY: QueryInput = { url: 'https://example.org/' };
@@ -150,6 +151,70 @@ describe('people: Apollo', () => {
       assert.ok(!output.includes(unwanted), `${unwanted} must not appear`);
     }
     assert.equal(result.providers.find((provider) => provider.name === 'apollo-io')?.metered_calls, 3);
+  });
+
+  test('credits: 1 for the organisation, plus what bulk_match says it consumed; null for providers that don\'t count them', async () => {
+    const contacts = await find({ variables: { COMPFINDER_APOLLO_API_KEY: APOLLO_KEY, COMPFINDER_PEOPLE: 'contacts' } });
+    assert.equal(contacts.result.providers.find((provider) => provider.name === 'apollo-io')?.credits, 3, 'credits_consumed is 2 in the fixture');
+    assert.equal(contacts.result.providers.find((provider) => provider.name === 'web-fetch')?.credits, null);
+    const names = await find({ variables: { COMPFINDER_APOLLO_API_KEY: APOLLO_KEY, COMPFINDER_PEOPLE: 'names' } });
+    assert.equal(names.result.providers.find((provider) => provider.name === 'apollo-io')?.credits, 1, 'the search is free');
+    const withoutCount = await find({
+      routes: { ...SITE, ...APOLLO, [MATCH_URL]: { status: 200, body: '{"matches":[{"id":"p1","first_name":"Jane","last_name":"Smith"}]}', headers: { 'content-type': 'application/json' } } },
+      variables: { COMPFINDER_APOLLO_API_KEY: APOLLO_KEY, COMPFINDER_PEOPLE: 'contacts' },
+    });
+    assert.equal(withoutCount.result.providers.find((provider) => provider.name === 'apollo-io')?.credits, 2, 'without credits_consumed, one per match');
+  });
+
+  test('a dry run gives the most credits: 1 for the organisation, plus max_people at contacts', () => {
+    const config = testConfig({ variables: { COMPFINDER_APOLLO_API_KEY: APOLLO_KEY } });
+    const planAt = (people: PeopleDepth): ReturnType<typeof planLookup> => planLookup({
+      query: makeQuery(QUERY), providers: builtInProviders(config), config, logger: quietLogger, people,
+    });
+    assert.deepEqual([planAt('names').maxCredits, planAt('contacts').maxCredits], [1, 6]);
+    assert.equal(planAt('contacts').providers.find((provider) => provider.name === 'web-fetch')?.maxCredits, null);
+  });
+
+  test('every person carries Apollo\'s id, the same masked or enriched, and a scope', async () => {
+    const names = await find({ variables: { COMPFINDER_APOLLO_API_KEY: APOLLO_KEY, COMPFINDER_PEOPLE: 'names' }, routes: { ...APOLLO } });
+    const contacts = await find({ variables: { COMPFINDER_APOLLO_API_KEY: APOLLO_KEY, COMPFINDER_PEOPLE: 'contacts' }, routes: { ...APOLLO } });
+    assert.equal(names.result.people.find((person) => person.name === 'Jane S.')?.ids.apollo, 'p1');
+    assert.equal(contacts.result.people.find((person) => person.name === 'Jane Smith')?.ids.apollo, 'p1');
+    assert.ok(contacts.result.people.every((person) => person.scope === 'brand'));
+    const siteOnly = await find({ variables: { COMPFINDER_PEOPLE: 'names' } });
+    assert.ok(siteOnly.result.people.every((person) => person.ids.apollo === null));
+  });
+
+  test('the lookup\'s seniorities replace the setting in the search', async () => {
+    const managerSearch = `${APOLLO_PEOPLE_SEARCH_URL}?per_page=5&page=1&organization_ids%5B%5D=org-example&person_seniorities%5B%5D=manager`;
+    const transport = fixtureTransport({ ...APOLLO, [managerSearch]: json('apollo/people-search.json') });
+    const config = testConfig({ variables: { COMPFINDER_APOLLO_API_KEY: APOLLO_KEY } });
+    await runLookup({
+      query: makeQuery(QUERY), providers: builtInProviders(config), config, logger: quietLogger, transport, isDownloadSkipped: true,
+      people: 'names', seniorities: ['manager'], only: ['apollo-io'],
+    });
+    assert.deepEqual(apolloRequests(transport), [`GET ${ENRICH_URL}`, `POST ${managerSearch}`]);
+  });
+
+  test('contacts wait for a confirmed website: a search hit alone buys no contact details, and says so', async () => {
+    const config = testConfig({ variables: { COMPFINDER_APOLLO_API_KEY: APOLLO_KEY, COMPFINDER_BRAVE_SEARCH_API_KEY: 'test-brave-key' } });
+    const searchHit = websiteRecord('brave-search-api', { url: 'https://example.org/', title: 'Example Widgets' }, 'Brave web search');
+    const transport = fixtureTransport({ ...APOLLO });
+    const outcome = await runLookup({
+      query: makeQuery({ name: 'Example Widgets' }), config, logger: quietLogger, transport, isDownloadSkipped: true, people: 'contacts',
+      providers: [stubProvider('brave-search-api', { records: searchHit === null ? [] : [searchHit] }), createApolloProvider(config.apollo)],
+      only: ['brave-search-api', 'apollo-io'],
+    });
+    const result = buildResult(outcome, { isExplain: false });
+    assert.ok(outcome.records.some((each) => each.source === 'apollo-io'), 'Apollo ran on the search hit, scored 40 at that point');
+    assert.deepEqual(apolloRequests(transport), [`GET ${ENRICH_URL}`, `POST ${SEARCH_URL}`], 'no bulk_match');
+    assert.equal(result.query.people, 'contacts');
+    assert.equal(result.query.people_held_back, 'identity_unconfirmed');
+    assert.ok(result.people.every((person) => person.last_name === null));
+    assert.equal(result.providers.find((provider) => provider.name === 'apollo-io')?.credits, 1);
+    assert.ok(result.warnings.some((warning) => /contact details weren't bought/.test(warning)));
+    const given = await find({ variables: { COMPFINDER_APOLLO_API_KEY: APOLLO_KEY, COMPFINDER_PEOPLE: 'contacts' } });
+    assert.equal(given.result.query.people_held_back, null, 'a website given as url is the caller\'s own: no gate');
   });
 
   test('the site and Apollo naming the same person agree, capped at the business\'s confidence', async () => {

@@ -58,7 +58,7 @@
     "lint": "eslint .",
     "test": "node --import tsx --test --test-concurrency=1 'tests/**/*.test.ts' 'tools/**/*.test.js'",
     "check": "npm run typecheck && npm run lint && npm test",
-    "prepack": "npm run build"
+    "prepack": "npm run build && node -e \"if (typeof require('./dist/index.js').createFinder !== 'function') { process.exitCode = 1; }\""
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",

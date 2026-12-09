@@ -11,7 +11,7 @@ import { displayName } from './people.js';
 import type { AddressValue, BusinessStatus, FieldValues, SourceName } from './types.js';
 
 /** The output contract's version (semver): docs/output.md. */
-export const SCHEMA_VERSION = '1.1';
+export const SCHEMA_VERSION = '1.2';
 
 export interface OutputField {
   value: unknown;
@@ -42,6 +42,10 @@ export interface OutputPerson {
   seniority: string | null;
   email: { address: string; status: string | null } | null;
   linkedin: string | null;
+  /** Each source's own id for the person, stable across lookups and the same whether the name is masked or not. Since schema 1.2. */
+  ids: { apollo: string | null };
+  /** brand: from the business as a whole (a head office, Apollo's organisation); branch: from one location. Since schema 1.2. */
+  scope: 'brand' | 'branch';
   confidence: number;
   sources: SourceName[];
   rules: RuleId[];
@@ -186,6 +190,8 @@ function outputPerson(person: PersonResult, isExplain: boolean): OutputPerson {
     seniority: person.seniority,
     email: person.email,
     linkedin: person.linkedin,
+    ids: person.ids,
+    scope: person.scope,
     confidence: person.confidence,
     sources: person.sources,
     rules: person.rules,
@@ -252,6 +258,7 @@ export function buildResult(outcome: LookupOutcome, options: { isExplain: boolea
       place_id: query.placeId,
       country: query.country,
       people: outcome.people,
+      people_held_back: outcome.peopleHeldBack,
     },
     identity: {
       confidence: identity.confidence,

@@ -13,6 +13,10 @@ export interface PersonResult {
   seniority: Seniority | null;
   email: { address: string; status: string | null } | null;
   linkedin: string | null;
+  /** Each source's own id for the person: stable across lookups, and the same masked or not. */
+  ids: { apollo: string | null };
+  /** brand when the person came from the business as a whole (a head office, Apollo's organisation); branch from one location. */
+  scope: 'brand' | 'branch';
   confidence: number;
   rules: RuleId[];
   reasons: string[];
@@ -93,6 +97,8 @@ function scorePerson(group: readonly PersonItem[], identity: IdentityResult, web
     seniority: items.find((item) => item.person.seniority !== null)?.person.seniority ?? null,
     email: items.find((item) => item.person.email !== null && isWorkEmail(item.person.email.address))?.person.email ?? null,
     linkedin: items.find((item) => item.person.linkedin !== null)?.person.linkedin ?? null,
+    ids: { apollo: items.find((item) => item.record.source === 'apollo-io' && item.person.reference.recordId !== undefined)?.person.reference.recordId ?? null },
+    scope: items.every((item) => item.record.scope === 'location') ? 'branch' : 'brand',
     confidence,
     rules,
     reasons,

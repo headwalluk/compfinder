@@ -1,6 +1,6 @@
 import { runLookup, planLookup, type LookupRequest } from '../../lookup/engine.js';
 import { FIELD_NAMES, isFieldName, type FieldName } from '../../lookup/fields.js';
-import { isPeopleDepth, PEOPLE_DEPTHS, type PeopleDepth } from '../../lookup/people.js';
+import { isPeopleDepth, PEOPLE_DEPTHS, readSeniorities, type PeopleDepth, type Seniority } from '../../lookup/people.js';
 import { normaliseQuery, type QueryInput } from '../../lookup/query.js';
 import { buildResult } from '../../lookup/result.js';
 import { ERROR_CODES, outputError } from '../../messages/error-codes.js';
@@ -30,8 +30,10 @@ function listFlag(args: ParsedArgs, name: string): string[] | undefined {
   return value === undefined ? undefined : value.split(',').map((item) => item.trim()).filter((item) => item !== '');
 }
 
-/** Reads --fields, --providers, --exclude and --people, listing every problem. */
-function selectionFlags(args: ParsedArgs): { fields?: FieldName[]; only?: ProviderName[]; exclude?: ProviderName[]; people?: PeopleDepth; problems: string[] } {
+/** Reads --fields, --providers, --exclude, --people and --seniorities, listing every problem. */
+function selectionFlags(args: ParsedArgs): {
+  fields?: FieldName[]; only?: ProviderName[]; exclude?: ProviderName[]; people?: PeopleDepth; seniorities?: Seniority[]; problems: string[];
+} {
   const problems: string[] = [];
   const fields = listFlag(args, 'fields');
   const only = listFlag(args, 'providers');
@@ -53,7 +55,11 @@ function selectionFlags(args: ParsedArgs): { fields?: FieldName[]; only?: Provid
   if (people !== undefined && !isPeopleDepth(people)) {
     problems.push(`--people must be one of ${PEOPLE_DEPTHS.join(', ')}; got "${people}".`);
   }
+  const rawSeniorities = stringFlag(args, 'seniorities');
+  const seniorities = rawSeniorities === undefined ? null : readSeniorities(rawSeniorities, '--seniorities');
+  problems.push(...(seniorities?.problems ?? []));
   return {
+    ...(seniorities === null ? {} : { seniorities: seniorities.seniorities }),
     ...(isPeopleDepth(people) ? { people } : {}),
     ...(fields === undefined ? {} : { fields: fields.filter(isFieldName) }),
     ...(only === undefined ? {} : { only: only.filter(isProviderName) }),
@@ -66,13 +72,13 @@ export const findCommand: Command = {
   path: ['find'],
   summary: 'Look up a business: its website, address, phone, email, logo, socials and place ID, with confidence.',
   usage: 'compfinder find ["Business name"] [--url=URL] [--address=TEXT] [--postcode=CODE] [--phone=NUMBER] [--place-id=ID] '
-    + '[--country=CC] [--fields=a,b] [--providers=a,b | --exclude=a,b] [--people=none|names|contacts] [--max-metered-calls=N] [--dry-run] [--explain] '
+    + '[--country=CC] [--fields=a,b] [--providers=a,b | --exclude=a,b] [--people=none|names|contacts] [--seniorities=a,b] [--max-metered-calls=N] [--dry-run] [--explain] '
     + '[--no-download] [--no-cache] [--cache-dir=DIR] '
     + '| compfinder find --input=FILE|- [--concurrency=N] [--max-metered-calls-total=N] [options] '
     + '[--output=text|json|csv]',
   maxArguments: 1,
   flags: [
-    'url', 'address', 'postcode', 'phone', 'place-id', 'country', 'fields', 'providers', 'exclude', 'people',
+    'url', 'address', 'postcode', 'phone', 'place-id', 'country', 'fields', 'providers', 'exclude', 'people', 'seniorities',
     'max-metered-calls', 'max-metered-calls-total', 'dry-run', 'explain', 'cache-dir', 'no-cache', 'no-download',
     'allow-private-addresses', 'input', 'concurrency',
   ],
@@ -125,6 +131,7 @@ async function findBatch({ args, config, output, logger, colour, write }: Parame
         ...(selection.only === undefined ? {} : { only: selection.only }),
         ...(selection.exclude === undefined ? {} : { exclude: selection.exclude }),
         ...(selection.people === undefined ? {} : { people: selection.people }),
+        ...(selection.seniorities === undefined ? {} : { seniorities: selection.seniorities }),
       });
       const calls = booleanFlag(args, 'dry-run') ? `at most ${summary.meteredCalls}` : String(summary.meteredCalls);
       logger.info(`Batch: ${summary.lines} lines, ${summary.errors} with errors, ${calls} metered calls.`);
@@ -196,13 +203,14 @@ async function findOne({ args, config, output, logger, colour }: Parameters<Comm
       ...(selection.only === undefined ? {} : { only: selection.only }),
       ...(selection.exclude === undefined ? {} : { exclude: selection.exclude }),
       ...(selection.people === undefined ? {} : { people: selection.people }),
+      ...(selection.seniorities === undefined ? {} : { seniorities: selection.seniorities }),
     };
     if (booleanFlag(args, 'dry-run')) {
       const plan = planLookup(request);
       result = {
         exitCode: ExitCode.success,
-        data: { dry_run: true, providers: plan.providers, max_metered_calls: plan.maxMeteredCalls },
-        text: renderPlanText(plan.providers, plan.maxMeteredCalls),
+        data: { dry_run: true, providers: plan.providers, max_metered_calls: plan.maxMeteredCalls, max_credits: plan.maxCredits },
+        text: renderPlanText(plan.providers, plan.maxMeteredCalls, plan.maxCredits),
       };
     } else {
       result = await lookupOne(request, { output, colour, isExplain, logger });

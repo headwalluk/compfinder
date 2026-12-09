@@ -4,7 +4,7 @@ import type { FieldName } from '../lookup/fields.js';
 import type { FieldValues, Query, SourceRecord } from '../lookup/types.js';
 import type { Logger } from '../logger.js';
 import type { HttpClient } from '../net/http-client.js';
-import type { PeopleDepth } from '../lookup/people.js';
+import type { PeopleDepth, PeopleHoldBack, Seniority } from '../lookup/people.js';
 import type { ProviderDeclaration } from './declarations.js';
 
 /** What the engine knows when a provider is about to run: the query and the best value of each field so far. */
@@ -15,6 +15,10 @@ export interface Knowledge {
   settled: ReadonlySet<FieldName>;
   /** How far to go finding people at the business. */
   people: PeopleDepth;
+  /** The lookup's own seniorities for people, overriding the provider's setting; null to use the setting. */
+  seniorities: readonly Seniority[] | null;
+  /** The website field's confidence so far; 0 when none is known. */
+  websiteConfidence: number;
 }
 
 export type Readiness =
@@ -33,6 +37,8 @@ export interface ProviderContext {
   webHttp: HttpClient;
   /** Adds a warning to the lookup's result. */
   warn(message: string): void;
+  /** Records that people were returned at a lower depth than asked, and why. */
+  holdBackPeople(reason: PeopleHoldBack): void;
   /** Aborts at the lookup's deadline. */
   signal: AbortSignal;
   logger: Logger;
@@ -45,6 +51,8 @@ export interface Provider {
   readiness(knowledge: Knowledge): Readiness;
   /** The most metered calls a run on this knowledge could make; used for budgets and --dry-run. */
   maxCalls(knowledge: Knowledge): number;
+  /** The most credits a run on this knowledge could cost, for a provider that counts them. */
+  maxCredits?(knowledge: Knowledge): number;
   /** Runs the lookup. Throws ProviderError for a classified failure. */
   run(knowledge: Knowledge, context: ProviderContext): Promise<SourceRecord[]>;
   /** One cheap live call proving the credentials work (providers check). Absent when there are none to check. */

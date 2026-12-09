@@ -138,13 +138,17 @@ export function renderLookupText(result: LookupResult, isColour: boolean, headin
 }
 
 /** The --dry-run plan, for people. */
-export function renderPlanText(providers: readonly PlannedProvider[], maxMeteredCalls: number): string {
+export function renderPlanText(providers: readonly PlannedProvider[], maxMeteredCalls: number, maxCredits: number): string {
   const width = Math.max(...providers.map((provider) => provider.name.length)) + 2;
+  const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
   const lines = providers.map((provider) => {
+    const credits = provider.maxCredits === null ? '' : ` (at most ${plural(provider.maxCredits, 'credit')})`;
     const detail = provider.status === 'would_run'
-      ? `would run${provider.metered ? `, at most ${provider.maxCalls} metered call${provider.maxCalls === 1 ? '' : 's'}` : ' (free)'}`
+      ? `would run${provider.metered ? `, at most ${plural(provider.maxCalls, 'metered call')}${credits}` : ' (free)'}`
       : `${provider.status.replace('_', ' ')}: ${provider.reason ?? ''}`;
     return `${provider.name.padEnd(width)}${provider.stage.padEnd('discover'.length + 2)}${detail}`;
   });
-  return [...lines, '', `At most ${maxMeteredCalls} metered call${maxMeteredCalls === 1 ? '' : 's'}. No calls were made.`].join('\n');
+  const creditLine = providers.some((provider) => provider.status === 'would_run' && provider.maxCredits !== null)
+    ? ` At most ${plural(maxCredits, 'Apollo credit')}.` : '';
+  return [...lines, '', `At most ${plural(maxMeteredCalls, 'metered call')}.${creditLine} No calls were made.`].join('\n');
 }

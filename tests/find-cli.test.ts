@@ -117,6 +117,17 @@ describe('compfinder find', () => {
     assert.match(result.stdout, /--people must be one of none, names, contacts; got \\"phones\\"/);
   });
 
+  test('--seniorities takes a list of Apollo seniorities; a dry run counts the credits', () => {
+    const bad = runCli(['find', '--url=https://example.com/', '--seniorities=manager,boss', '--output=json'], { HOME: makeTemporaryHome() });
+    assert.equal(bad.exitCode, 2);
+    assert.match(bad.stdout, /--seniorities must contain only owner, .*; got \\"boss\\"/);
+    const plan = runCli(['find', '--url=https://example.com/', '--seniorities=manager', '--people=contacts', '--dry-run', '--output=json'], {
+      HOME: makeTemporaryHome(), COMPFINDER_APOLLO_API_KEY: 'test-apollo-key',
+    });
+    assert.equal(plan.exitCode, 0, plan.stderr);
+    assert.equal((JSON.parse(plan.stdout) as { max_credits: number }).max_credits, 6);
+  });
+
   test('every bad input is listed at once, with input.bad_value', () => {
     const result = runCli(['find', '--postcode=nowhere', '--url=ftp://x', '--fields=logo,colour', '--output=json'], { HOME: makeTemporaryHome() });
     assert.equal(result.exitCode, 2);
@@ -161,10 +172,11 @@ describe('CSV cells', () => {
   });
 
   test('the column list is pinned: changing it is a schema version change (docs/output.md)', () => {
-    assert.equal(CSV_COLUMNS.length, 42);
+    assert.equal(CSV_COLUMNS.length, 44);
     assert.equal(CSV_COLUMNS[0], 'id');
     assert.equal(CSV_COLUMNS[34], 'business_status', 'the 1.0 columns keep their places');
-    assert.equal(CSV_COLUMNS[CSV_COLUMNS.length - 1], 'person_confidence');
+    assert.equal(CSV_COLUMNS[41], 'person_confidence', 'the 1.1 columns keep theirs');
+    assert.equal(CSV_COLUMNS[CSV_COLUMNS.length - 1], 'person_scope');
   });
 });
 

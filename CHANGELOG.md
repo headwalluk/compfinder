@@ -36,6 +36,20 @@ All notable changes to this project are documented here. The format follows
   of the CSV. A lookup with people has one CSV row per person (docs/output.md, Versioning).
   The library exports `PEOPLE_DEPTHS`, `SENIORITIES`, `PeopleDepth`, `Seniority` and
   `OutputPerson`.
+- Schema 1.2, for callers that store people and pay for them:
+  - `credits` on each provider: the Apollo credits a lookup spent (1 for the organisation, plus
+    what the people enrichment reports it consumed); `null` for providers billed by the call.
+    `plan()` and `--dry-run` give `maxCredits` / `max_credits`, the most it could cost.
+  - Each person's `ids.apollo` (Apollo's person id, the same masked or not, for matching a later
+    lookup's people) and `scope` (`brand` or `branch`).
+  - At `contacts`, Apollo's paid enrichment runs only once the website is confirmed: given in
+    the query, or scoring at least 60. Otherwise people stop at masked names, with a warning and
+    `query.people_held_back: "identity_unconfirmed"`.
+  - New CSV columns at the end: `person_apollo_id`, `person_scope`.
+- `--seniorities` and the library's `seniorities` option: one lookup's Apollo seniorities,
+  overriding `providers.apollo-io.seniorities`.
+- A test that the built package loads with `require()` (Node 22.12 or later), run by `npm run
+  check` and before packing, so CommonJS callers keep working.
 - The Apollo key's API scopes: `api/v1/mixed_people/api_search` and `api/v1/people/bulk_match`
   are needed for people, besides `api/v1/organizations/enrich`.
 

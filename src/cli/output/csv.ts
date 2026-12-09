@@ -16,6 +16,7 @@ export const CSV_COLUMNS = [
   'conflict_fields', 'failed_providers', 'warnings',
   'error_code', 'business_status',
   'person_name', 'person_title', 'person_seniority', 'person_email', 'person_email_status', 'person_linkedin', 'person_confidence',
+  'person_apollo_id', 'person_scope',
 ] as const;
 export type CsvColumn = (typeof CSV_COLUMNS)[number];
 
@@ -99,6 +100,8 @@ export function csvRows(result: LookupResult | null, id: string | null, errorCod
     person_email_status: person.email?.status ?? null,
     person_linkedin: person.linkedin,
     person_confidence: person.confidence,
+    person_apollo_id: person.ids.apollo,
+    person_scope: person.scope,
   }));
   return personCells.map((personRow) => {
     const row: Record<CsvColumn, string | number | null> = { ...cells, ...personRow };

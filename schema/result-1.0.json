@@ -21,7 +21,8 @@
         "phone": { "type": ["string", "null"] },
         "place_id": { "type": ["string", "null"] },
         "country": { "type": "string", "pattern": "^[A-Z]{2}$" },
-        "people": { "description": "The people depth the lookup ran at. Since 1.1.", "enum": ["none", "names", "contacts"] }
+        "people": { "description": "The people depth the lookup ran at. Since 1.1.", "enum": ["none", "names", "contacts"] },
+        "people_held_back": { "description": "Why people came back at a lower depth than asked, or null. Since 1.2.", "enum": ["identity_unconfirmed", null] }
       }
     },
     "identity": {
@@ -130,6 +131,8 @@
             ]
           },
           "linkedin": { "type": ["string", "null"] },
+          "ids": { "description": "Each source's own id for the person, stable across lookups. Since 1.2.", "type": "object", "properties": { "apollo": { "type": ["string", "null"] } } },
+          "scope": { "description": "brand: from the business as a whole; branch: from one location. Since 1.2.", "enum": ["brand", "branch"] },
           "confidence": { "$ref": "#/$defs/confidence" },
           "sources": { "$ref": "#/$defs/sources" },
           "rules": { "$ref": "#/$defs/strings" },
@@ -170,6 +173,7 @@
           "calls": { "type": "integer", "minimum": 0 },
           "cached_calls": { "type": "integer", "minimum": 0 },
           "metered_calls": { "type": "integer", "minimum": 0 },
+          "credits": { "description": "Credits its API charged, for a provider that counts them (apollo-io); null for the rest. Since 1.2.", "type": ["integer", "null"], "minimum": 0 },
           "metered": { "type": "boolean" }
         }
       }

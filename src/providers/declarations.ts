@@ -22,6 +22,8 @@ export interface ProviderDeclaration {
   supplies: readonly FieldName[];
   /** Whether it can name people at the business (docs/people.md). */
   suppliesPeople: boolean;
+  /** Whether it reports the credits its API charged (Apollo); otherwise its cost is its metered calls. */
+  countsCredits: boolean;
 }
 
 export const PROVIDER_DECLARATIONS: Readonly<Record<ProviderName, ProviderDeclaration>> = {
@@ -34,6 +36,7 @@ export const PROVIDER_DECLARATIONS: Readonly<Record<ProviderName, ProviderDeclar
     inputs: ['url'],
     supplies: ['name', 'website', 'address', 'phone', 'email', 'logo', 'socials'],
     suppliesPeople: true,
+    countsCredits: false,
   },
   'google-places-api': {
     name: 'google-places-api',
@@ -44,6 +47,7 @@ export const PROVIDER_DECLARATIONS: Readonly<Record<ProviderName, ProviderDeclar
     inputs: ['place_id', 'name', 'postcode', 'address', 'phone'],
     supplies: ['name', 'website', 'address', 'phone', 'place_id'],
     suppliesPeople: false,
+    countsCredits: false,
   },
   'brave-search-api': {
     name: 'brave-search-api',
@@ -54,6 +58,7 @@ export const PROVIDER_DECLARATIONS: Readonly<Record<ProviderName, ProviderDeclar
     inputs: ['name', 'postcode', 'address'],
     supplies: ['website'],
     suppliesPeople: false,
+    countsCredits: false,
   },
   'apollo-io': {
     name: 'apollo-io',
@@ -64,6 +69,7 @@ export const PROVIDER_DECLARATIONS: Readonly<Record<ProviderName, ProviderDeclar
     inputs: ['website'],
     supplies: ['name', 'website', 'address', 'phone', 'socials'],
     suppliesPeople: true,
+    countsCredits: true,
   },
 };
 

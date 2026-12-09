@@ -15,7 +15,7 @@ import { settleLogo } from './logo.js';
 import { CallBudget, CallMeter } from './budget.js';
 import { BudgetExhaustedError, ProviderError, type FailureCause, type ProviderRunStatus } from './errors.js';
 import { FIELD_NAMES, type FieldName } from './fields.js';
-import { effectiveDepth, type PeopleDepth } from './people.js';
+import { effectiveDepth, type PeopleDepth, type PeopleHoldBack, type Seniority } from './people.js';
 import { queryRecord } from './query.js';
 import type { Query, SourceRecord } from './types.js';
 
@@ -36,6 +36,8 @@ export interface ProviderReport {
   /** The calls that cost money: its API's own, never its checks of other sites. */
   metered_calls: number;
   metered: boolean;
+  /** Credits its API charged, for a provider that counts them (apollo-io); null for the rest. Since schema 1.2. */
+  credits: number | null;
 }
 
 export interface LookupRequest {
@@ -51,6 +53,8 @@ export interface LookupRequest {
   exclude?: readonly ProviderName[];
   /** --people: how far to go finding people; the people setting when absent. */
   people?: PeopleDepth;
+  /** --seniorities: which people to look for at Apollo; providers.apollo-io.seniorities when absent. */
+  seniorities?: readonly Seniority[];
   /** Shared across a batch (--max-metered-calls-total). */
   batchBudget?: CallBudget;
   logger: Logger;
@@ -68,6 +72,8 @@ export interface LookupOutcome {
   query: Query;
   /** The people depth the lookup ran at. */
   people: PeopleDepth;
+  /** Why people came back at a lower depth than asked; null when they didn't. */
+  peopleHeldBack: PeopleHoldBack | null;
   records: SourceRecord[];
   reports: ProviderReport[];
   score: ScoreResult;
@@ -87,7 +93,7 @@ function isWantedForPeople(name: ProviderName, depth: PeopleDepth): boolean {
 }
 
 /** Builds the knowledge handed to the next provider from a provisional score. */
-function knowledgeFrom(query: Query, score: ScoreResult, people: PeopleDepth): Knowledge {
+function knowledgeFrom(query: Query, score: ScoreResult, people: PeopleDepth, seniorities: readonly Seniority[] | null): Knowledge {
   const fields: Knowledge['fields'] = {};
   const settled = new Set<FieldName>();
   for (const field of FIELD_NAMES) {
@@ -100,7 +106,16 @@ function knowledgeFrom(query: Query, score: ScoreResult, people: PeopleDepth): K
       settled.add(field);
     }
   }
-  return { query, fields, settled, people };
+  return { query, fields, settled, people, seniorities, websiteConfidence: score.fields.website.confidence };
+}
+
+/** A report for a provider that didn't run. */
+function idleReport(name: ProviderName, status: ProviderRunStatus, reason: string): ProviderReport {
+  const declaration = PROVIDER_DECLARATIONS[name];
+  return {
+    name, status, reason, detail: null, cause: null, calls: 0, cached_calls: 0, metered_calls: 0, metered: declaration.metered,
+    credits: declaration.countsCredits ? 0 : null,
+  };
 }
 
 /** Orders providers: by stage, free before metered, then best priority for the requested fields, then by name order. */
@@ -124,9 +139,7 @@ function runOrder(config: Config, requested: ReadonlySet<FieldName>): ProviderNa
 function staticSkip(name: ProviderName, request: LookupRequest, requested: ReadonlySet<FieldName>, available: ReadonlySet<ProviderName>, depth: PeopleDepth): ProviderReport | null {
   const declaration = PROVIDER_DECLARATIONS[name];
   const settings = request.config.providers[name];
-  const skip = (status: ProviderRunStatus, reason: string): ProviderReport => (
-    { name, status, reason, detail: null, cause: null, calls: 0, cached_calls: 0, metered_calls: 0, metered: declaration.metered }
-  );
+  const skip = (status: ProviderRunStatus, reason: string): ProviderReport => idleReport(name, status, reason);
   let report: ProviderReport | null = null;
   if ((request.only !== undefined && !request.only.includes(name)) || request.exclude?.includes(name) === true) {
     report = skip('skipped', 'excluded');
@@ -157,8 +170,10 @@ export async function runLookup(request: LookupRequest): Promise<LookupOutcome> 
   const warnings: string[] = [];
   const secrets = configuredSecrets(config);
   const depth = lookupDepth(request);
+  const seniorities = request.seniorities ?? null;
+  let peopleHeldBack: PeopleHoldBack | null = null;
   let score = scoreLookup(records, query, anchor, config.priority);
-  let knowledge = knowledgeFrom(query, score, depth);
+  let knowledge = knowledgeFrom(query, score, depth, seniorities);
 
   const order = runOrder(config, requested);
   for (const name of order) {
@@ -170,9 +185,9 @@ export async function runLookup(request: LookupRequest): Promise<LookupOutcome> 
 
   /** Runs one provider if it's ready and worth calling, and records its report. */
   const attempt = async (provider: Provider, isLatePass: boolean): Promise<void> => {
-    const { name, metered, supplies } = provider.declaration;
+    const { name, metered, supplies, countsCredits } = provider.declaration;
     const skip = (status: ProviderRunStatus, reason: string): void => {
-      reports.set(name, { name, status, reason, detail: null, cause: null, calls: 0, cached_calls: 0, metered_calls: 0, metered });
+      reports.set(name, idleReport(name, status, reason));
     };
     const readiness = provider.readiness(knowledge);
     const meter = new CallMeter(metered, budgets);
@@ -222,6 +237,9 @@ export async function runLookup(request: LookupRequest): Promise<LookupOutcome> 
         http,
         webHttp,
         warn: (message) => warnings.push(redact(message, secrets)),
+        holdBackPeople: (reason) => {
+          peopleHeldBack = reason;
+        },
         signal,
         logger: logger.child(name),
       };
@@ -254,9 +272,10 @@ export async function runLookup(request: LookupRequest): Promise<LookupOutcome> 
       }
       reports.set(name, { name, status, reason: status === 'skipped' ? 'over budget' : null, detail, cause,
         calls: meter.calls + webMeter.calls, cached_calls: meter.cachedCalls + webMeter.cachedCalls, metered_calls: metered ? meter.calls : 0, metered,
+        credits: countsCredits ? meter.credits : null,
       });
       score = scoreLookup(records, query, anchor, config.priority);
-      knowledge = knowledgeFrom(query, score, depth);
+      knowledge = knowledgeFrom(query, score, depth, seniorities);
     }
   };
 
@@ -301,6 +320,7 @@ export async function runLookup(request: LookupRequest): Promise<LookupOutcome> 
   return {
     query,
     people: depth,
+    peopleHeldBack,
     records,
     reports: PROVIDER_NAMES.map((name) => reports.get(name)).filter((report) => report !== undefined),
     score,
@@ -317,6 +337,8 @@ export interface PlannedProvider {
   metered: boolean;
   /** The most metered calls it could make; 0 when it wouldn't run or isn't metered. */
   maxCalls: number;
+  /** The most credits it could cost, for a provider that counts them; null for the rest. */
+  maxCredits: number | null;
 }
 
 const HYPOTHETICAL_URL = 'https://hypothetical.invalid/';
@@ -343,7 +365,7 @@ function assumeFound(knowledge: Knowledge, supplies: readonly FieldName[]): Know
 }
 
 /** Plans a lookup without making any call: which providers would run, in order, and the most metered calls (--dry-run). */
-export function planLookup(request: LookupRequest): { providers: PlannedProvider[]; maxMeteredCalls: number } {
+export function planLookup(request: LookupRequest): { providers: PlannedProvider[]; maxMeteredCalls: number; maxCredits: number } {
   const { query, config } = request;
   const requested = new Set<FieldName>(request.fields ?? FIELD_NAMES);
   const implementations = new Map(request.providers.map((provider) => [provider.declaration.name, provider]));
@@ -353,14 +375,17 @@ export function planLookup(request: LookupRequest): { providers: PlannedProvider
   const waiting = new Set<ProviderName>();
   let remaining = config.budgets.meteredCallsPerLookup;
   const depth = lookupDepth(request);
-  let knowledge: Knowledge = { query, fields: query.website === null ? {} : { website: query.website }, settled: new Set(), people: depth };
+  let knowledge: Knowledge = {
+    query, fields: query.website === null ? {} : { website: query.website }, settled: new Set(), people: depth,
+    seniorities: request.seniorities ?? null, websiteConfidence: 0,
+  };
 
   const plan = (name: ProviderName, isLatePass: boolean): void => {
     const declaration = PROVIDER_DECLARATIONS[name];
     const provider = implementations.get(name);
     const skipped = staticSkip(name, request, requested, available, depth);
-    const line = (status: PlannedProvider['status'], reason: string | null, maxCalls = 0): PlannedProvider => (
-      { name, stage: declaration.stage, status, reason, metered: declaration.metered, maxCalls }
+    const line = (status: PlannedProvider['status'], reason: string | null, maxCalls = 0, maxCredits = 0): PlannedProvider => (
+      { name, stage: declaration.stage, status, reason, metered: declaration.metered, maxCalls, maxCredits: declaration.countsCredits ? maxCredits : null }
     );
     const readiness = provider?.readiness(knowledge);
     if (skipped !== null) {
@@ -377,7 +402,7 @@ export function planLookup(request: LookupRequest): { providers: PlannedProvider
         planned.set(name, line('skipped', 'over budget'));
       } else {
         remaining -= calls;
-        planned.set(name, line('would_run', null, calls));
+        planned.set(name, line('would_run', null, calls, provider.maxCredits?.(knowledge) ?? 0));
         knowledge = assumeFound(knowledge, declaration.supplies);
       }
       waiting.delete(name);
@@ -391,7 +416,11 @@ export function planLookup(request: LookupRequest): { providers: PlannedProvider
   }
   // In run order, so the plan reads top to bottom as the lookup would run.
   const providers = order.map((name) => planned.get(name)).filter((entry) => entry !== undefined);
-  return { providers, maxMeteredCalls: providers.reduce((total, entry) => total + entry.maxCalls, 0) };
+  return {
+    providers,
+    maxMeteredCalls: providers.reduce((total, entry) => total + entry.maxCalls, 0),
+    maxCredits: providers.reduce((total, entry) => total + (entry.maxCredits ?? 0), 0),
+  };
 }
 
 /** One provider's result from `providers check`. */
@@ -427,7 +456,7 @@ export async function checkProviders(request: Pick<LookupRequest, 'providers' | 
         transport: request.transport ?? LIVE_TRANSPORT, userAgent: userAgent(), requestTimeoutMs: config.timeouts.requestMs,
         allowPrivateAddresses: config.net.allowPrivateAddresses, meter, signal, logger: logger.child(name), secrets,
       });
-      const context: ProviderContext = { settings, meter, http, webHttp: http, warn: () => undefined, signal, logger: logger.child(name) };
+      const context: ProviderContext = { settings, meter, http, webHttp: http, warn: () => undefined, holdBackPeople: () => undefined, signal, logger: logger.child(name) };
       try {
         await provider.check(context);
         report = { name, status: 'ok', detail: null };

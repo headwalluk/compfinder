@@ -5,7 +5,9 @@ script, a queue worker, or an HTTP API. The library returns the same result obje
 `compfinder find --output=json` prints, without the CLI's `ok` and `exitCode` envelope, so
 [output.md](output.md) and [confidence.md](confidence.md) describe it field by field.
 
-compfinder is ESM only and needs Node 22 or later.
+compfinder is ESM and needs Node 22 or later. CommonJS code can `require()` it on Node 22.12 or
+later, where `require()` of an ES module needs no flag; a test keeps the package free of the
+top-level `await` that would break that.
 
 ```sh
 npm install @headwall/compfinder
@@ -95,14 +97,17 @@ counts as absent) and these options, each matching a `find` flag:
 | `providers` | `--providers` | Use only these providers |
 | `exclude` | `--exclude` | Use every provider but these |
 | `people` | `--people` | How far to go finding people at the business: `'none'`, `'names'` or `'contacts'` (a `PeopleDepth`). Overrides the `people` setting. See [people.md](people.md) |
+| `seniorities` | `--seniorities` | Which people Apollo's search looks for, from `SENIORITIES` (`'manager'`, `'director'`...). Overrides `providers.apollo-io.seniorities` for this lookup |
 | `explain` | `--explain` | Include every piece of evidence in each field, agreeing or not |
 | `noCache` | `--no-cache` | Neither read nor write the response cache |
 | `noDownload` | `--no-download` | Report logo URLs without downloading the images |
 | `budget` | `--max-metered-calls-total` | A shared budget, from `createBudget(n)`, capping metered calls across many lookups. The `budgets.metered_calls_per_batch` setting applies to the CLI's batches only, so the library has no batch limit unless you pass one. `budgets.metered_calls_per_lookup` still applies to each lookup |
 | `signal` | | An `AbortSignal`. Providers still running when it fires are reported with status `timeout` |
 
-`finder.plan(query, options)` works out which providers would run and the most metered calls
-the lookup could make, without calling anything (`--dry-run`). `finder.checkProviders(only?)` makes
+`finder.plan(query, options)` works out which providers would run, the most metered calls the
+lookup could make (`maxMeteredCalls`) and the most Apollo credits it could cost (`maxCredits`),
+without calling anything (`--dry-run`). After a lookup, each provider's `credits` says what it
+actually spent ([output.md](output.md#providers)). `finder.checkProviders(only?)` makes
 one cheap call per configured provider, or per provider in `only`, to prove its key
 (`compfinder providers check`).
 

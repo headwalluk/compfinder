@@ -21,8 +21,8 @@ reading:
 {
   "ok": true,
   "exitCode": 0,
-  "schema_version": "1.1",
-  "query": {"name":"Example Estates","url":"https://example.com/branches/reading/","address":null,"postcode":null,"phone":null,"place_id":null,"country":"GB","people":"none"},
+  "schema_version": "1.2",
+  "query": {"name":"Example Estates","url":"https://example.com/branches/reading/","address":null,"postcode":null,"phone":null,"place_id":null,"country":"GB","people":"none","people_held_back":null},
   "identity": {"confidence":100,"rules":["identity.input-confirmed"],"reasons":["web-fetch confirms the query's page https://example.com/branches/reading/"],"candidates":[],"business_status":"operational"},
   "fields": {
     "name": {"value":"Example Estates Reading","confidence":100,"sources":["web-fetch","google-places-api"],"rules":["field.independent-agreement"],"reasons":["web-fetch and google-places-api agree"],"conflicts":[]},
@@ -36,10 +36,10 @@ reading:
   },
   "people": [],
   "providers": [
-    {"name":"web-fetch","status":"ok","reason":null,"detail":null,"cause":null,"calls":1,"cached_calls":0,"metered_calls":0,"metered":false},
-    {"name":"google-places-api","status":"ok","reason":null,"detail":null,"cause":null,"calls":1,"cached_calls":0,"metered_calls":1,"metered":true},
-    {"name":"brave-search-api","status":"not_configured","reason":"set COMPFINDER_BRAVE_SEARCH_API_KEY","detail":null,"cause":null,"calls":0,"cached_calls":0,"metered_calls":0,"metered":true},
-    {"name":"apollo-io","status":"not_configured","reason":"set COMPFINDER_APOLLO_API_KEY","detail":null,"cause":null,"calls":0,"cached_calls":0,"metered_calls":0,"metered":true}
+    {"name":"web-fetch","status":"ok","reason":null,"detail":null,"cause":null,"calls":1,"cached_calls":0,"metered_calls":0,"metered":false,"credits":null},
+    {"name":"google-places-api","status":"ok","reason":null,"detail":null,"cause":null,"calls":1,"cached_calls":0,"metered_calls":1,"metered":true,"credits":null},
+    {"name":"brave-search-api","status":"not_configured","reason":"set COMPFINDER_BRAVE_SEARCH_API_KEY","detail":null,"cause":null,"calls":0,"cached_calls":0,"metered_calls":0,"metered":true,"credits":null},
+    {"name":"apollo-io","status":"not_configured","reason":"set COMPFINDER_APOLLO_API_KEY","detail":null,"cause":null,"calls":0,"cached_calls":0,"metered_calls":0,"metered":true,"credits":0}
   ],
   "warnings": [],
   "error": null
@@ -53,7 +53,7 @@ reading:
 | `ok`, `exitCode` | Whether the command succeeded, and its exit code ([cli.md](cli.md)) |
 | `id` | Batch mode only: the caller's `id`, copied back |
 | `schema_version` | The shape's version. See [Versioning](#versioning) |
-| `query` | The inputs as compfinder understood them: trimmed, the URL with its scheme, the postcode and phone normalised. `people` is the people depth the lookup ran at (since 1.1) |
+| `query` | The inputs as compfinder understood them: trimmed, the URL with its scheme, the postcode and phone normalised. `people` is the people depth the lookup ran at (since 1.1). `people_held_back` is `null`, or `identity_unconfirmed` when contact details weren't bought because the website wasn't confirmed ([people.md](people.md#paying-only-for-the-right-business); since 1.2) |
 | `identity` | Which business (and branch) the lookup is about, and how sure the tool is |
 | `fields` | One entry per field, **always all eight**, even when nothing was found |
 | `people` | The people of interest at the business, most senior first; empty at depth `none` (since 1.1). See [People](#people) |
@@ -121,12 +121,14 @@ Since schema 1.1. Each person ([people.md](people.md)) has:
 | `seniority` | Apollo's seniority (`owner`, `founder`, `c_suite`, `partner`, `vp`, `head`, `director`...), or `null` |
 | `email` | `null`, or `{address, status}`: a work email on the business's domain, with Apollo's `status` (`verified`, `guessed`...) or `null` from the site. Only at depth `contacts` |
 | `linkedin` | The person's LinkedIn profile URL, or `null`. Only at depth `contacts` |
+| `ids` | Each source's own id for the person: `{apollo}`, Apollo's person id or `null`. It's stable across lookups and the same whether the name is masked or full, so it's what to match a later lookup's people on (since 1.2) |
+| `scope` | `brand` when the person came from the business as a whole (a head office page, Apollo's organisation), `branch` when from one location's own record. A branch lookup's Apollo people are the group's head office's (since 1.2) |
 | `confidence`, `sources`, `rules`, `reasons` | As for a field. Rules are in [confidence.md](confidence.md#people) |
 | `evidence` | With `--explain` only: each source's view, with `source`, `name`, `title`, `email`, `linkedin` and a `reference` |
 
 ### Providers
 
-Each entry has `name`, `status`, `reason`, `detail`, `cause`, `calls`, `cached_calls`, `metered_calls` and `metered`.
+Each entry has `name`, `status`, `reason`, `detail`, `cause`, `calls`, `cached_calls`, `metered_calls`, `metered` and `credits`.
 
 | `status` | Means |
 |---|---|
@@ -179,6 +181,10 @@ to see where it lands), and the logo download, which is counted against the prov
 the logo. `cached_calls` counts the requests answered from the response cache, which cost nothing.
 `metered_calls` counts only the calls that cost money, the provider's own API calls, and is what
 the metered-call budgets limit. `metered` says whether the provider is a paid one.
+`credits` (since 1.2) is what the provider's API charged in its own credits, for a provider that
+bills that way: `apollo-io` counts 1 for an organisation found, plus what people enrichment
+reports it consumed (one per person matched). It's `null` for the others, whose cost is their
+`metered_calls`.
 
 ## Batch lines
 
@@ -188,9 +194,10 @@ With `find --input --output=json`, each output line is one of:
   front. There's no `exitCode`: that belongs to a whole command;
 - an error, when the line itself couldn't be looked up:
   `{"id": …, "ok": false, "error": {"code", "message", "detail"}, "problems": […]}`;
-- with `--dry-run`, a plan: `{"id": …, "ok": true, "dry_run": true, "providers": […], "max_metered_calls": n}`.
+- with `--dry-run`, a plan: `{"id": …, "ok": true, "dry_run": true, "providers": […], "max_metered_calls": n, "max_credits": n}`.
   Each entry in `providers` has `name`, `stage`, `status` (`would_run`, `skipped` or
-  `not_configured`), `reason`, `metered` and `maxCalls` (the most metered calls it could make).
+  `not_configured`), `reason`, `metered`, `maxCalls` (the most metered calls it could make) and
+  `maxCredits` (the most credits, or `null` for a provider that doesn't count them; since 1.2).
 
 The `id` is the input line's `id` as a string, or `null` when the line had none, or had one that
 wasn't a string or a number.
@@ -237,10 +244,11 @@ logo_url, logo_path, logo_confidence, place_id, place_id_confidence,
 socials, socials_confidence, conflict_fields, failed_providers, warnings, error_code,
 business_status,
 person_name, person_title, person_seniority, person_email, person_email_status,
-person_linkedin, person_confidence
+person_linkedin, person_confidence,
+person_apollo_id, person_scope
 ```
 
-The `person_` columns are new in 1.1. A lookup with no people (always, at depth `none`) is one
+The `person_` columns are new in 1.1, `person_apollo_id` and `person_scope` in 1.2. A lookup with no people (always, at depth `none`) is one
 row with them empty, exactly as in 1.0.
 
 `id` is the caller's id in batch mode. `conflict_fields` names the fields that have conflicts,
@@ -263,6 +271,9 @@ validates against the 1.0 schema.
 that changes a CSV's row count: a lookup with people gives one row per person. That only
 happens when the people depth isn't `none`, which needs an `apollo-io` key or a `people`
 setting.
+
+1.2 added `credits` to each provider, `query.people_held_back`, each person's `ids` and `scope`,
+and the `person_apollo_id` and `person_scope` CSV columns.
 
 The package itself follows semantic versioning on the same terms. Within 1.x, these only grow:
 rule IDs, warnings, provider statuses, `cause` values, error codes, optional fields, CLI options

@@ -1,6 +1,6 @@
 import type { AddressValue, Evidence, SourceRecord } from '../../lookup/types.js';
 import { BudgetExhaustedError, httpStatusCause, ProviderError } from '../../lookup/errors.js';
-import { reachesDepth, type PersonEvidence } from '../../lookup/people.js';
+import { reachesDepth, type PeopleDepth, type PersonEvidence } from '../../lookup/people.js';
 import { countryRules } from '../../normalise/country/index.js';
 import { normalisePhone } from '../../normalise/phone.js';
 import { parseSocialProfile } from '../../normalise/social.js';
@@ -20,6 +20,10 @@ const KEY_HEADER = 'x-api-key';
 const ORIGIN = 'apollo';
 const DETAIL = 'Apollo.io organisation enrichment';
 const HTTP_NOT_FOUND = 404;
+/** The website confidence a found (not given) website needs before people's contact details are bought (docs/people.md). */
+export const CONTACTS_MIN_WEBSITE_CONFIDENCE = 60;
+/** Organisation enrichment costs one credit when it finds the organisation. */
+const ENRICH_CREDITS = 1;
 
 /** The organisation fields compfinder reads: an explicit allow-list, so people data in a response is never touched. */
 interface ApolloOrganisation {
@@ -135,7 +139,23 @@ async function enrich(domain: string, context: ProviderContext): Promise<{ organ
     context.logger.debug(`${API_NAME} has no organisation for ${domain}: ${error.detail}`);
     response = {};
   }
+  if (typeof response.organization === 'object' && response.organization !== null) {
+    context.meter.addCredits(ENRICH_CREDITS);
+  }
   return response;
+}
+
+/** The depth to look for people at: contacts only once the website is the caller's own or confirmed, else names. */
+function affordableDepth(knowledge: Knowledge, context: ProviderContext): PeopleDepth {
+  const isConfirmed = knowledge.query.website !== null || knowledge.websiteConfidence >= CONTACTS_MIN_WEBSITE_CONFIDENCE;
+  let depth = knowledge.people;
+  if (reachesDepth(depth, 'contacts') && !isConfirmed) {
+    depth = 'names';
+    context.holdBackPeople('identity_unconfirmed');
+    context.warn(`${API_NAME} contact details weren't bought: the website found (confidence ${knowledge.websiteConfidence}) isn't confirmed. `
+      + 'Look up again with the website given as url to get them.');
+  }
+  return depth;
 }
 
 /** The people step, or a warning when it fails: the organisation is kept whatever happens to its people. */
@@ -168,14 +188,17 @@ export function createApolloProvider(options: PeopleOptions): Provider {
         : { state: 'waiting', reason: 'no website domain known' };
     },
     maxCalls: (knowledge) => 1 + (reachesDepth(knowledge.people, 'names') ? 1 : 0) + (reachesDepth(knowledge.people, 'contacts') ? 1 : 0),
+    maxCredits: (knowledge) => ENRICH_CREDITS + (reachesDepth(knowledge.people, 'contacts') ? options.maxPeople : 0),
     async run(knowledge: Knowledge, context: ProviderContext): Promise<SourceRecord[]> {
       const domain = (knowledge.query.website ?? knowledge.fields.website)?.domain ?? '';
       const organisation = (await enrich(domain, context)).organization;
       const isKnown = typeof organisation === 'object' && organisation !== null;
       const record = isKnown ? organisationRecord(organisation, knowledge.query.country) : null;
       const organisationId = isKnown ? text(organisation.id) : null;
-      const people = knowledge.people === 'none' ? []
-        : await peopleOrWarning(() => findPeople({ domain, organisationId }, knowledge.people, options, apiKey(context), context), context);
+      const depth = affordableDepth(knowledge, context);
+      const lookupOptions = { ...options, seniorities: knowledge.seniorities ?? options.seniorities };
+      const people = depth === 'none' ? []
+        : await peopleOrWarning(() => findPeople({ domain, organisationId }, depth, lookupOptions, apiKey(context), context), context);
       let records: SourceRecord[] = record === null ? [] : [record];
       if (people.length > 0) {
         records = record === null

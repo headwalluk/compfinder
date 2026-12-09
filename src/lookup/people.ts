@@ -12,6 +12,10 @@ export type PeopleSetting = (typeof PEOPLE_SETTINGS)[number];
 export const SENIORITIES = ['owner', 'founder', 'c_suite', 'partner', 'vp', 'head', 'director', 'manager', 'senior', 'entry', 'intern'] as const;
 export type Seniority = (typeof SENIORITIES)[number];
 
+/** Why a lookup returned people at a lower depth than asked: its website wasn't confirmed before credits were spent. */
+export const PEOPLE_HOLD_BACK_REASONS = ['identity_unconfirmed'] as const;
+export type PeopleHoldBack = (typeof PEOPLE_HOLD_BACK_REASONS)[number];
+
 /** Narrows a string to a PeopleDepth. */
 export function isPeopleDepth(value: unknown): value is PeopleDepth {
   return (PEOPLE_DEPTHS as readonly unknown[]).includes(value);
@@ -20,6 +24,25 @@ export function isPeopleDepth(value: unknown): value is PeopleDepth {
 /** Narrows a string to a Seniority. */
 export function isSeniority(value: unknown): value is Seniority {
   return (SENIORITIES as readonly unknown[]).includes(value);
+}
+
+/** Reads a lookup's seniorities (an array, or a comma-separated string from the command line), deduplicated, with every problem found. */
+export function readSeniorities(raw: unknown, label: string): { seniorities: Seniority[]; problems: string[] } {
+  const items: unknown = typeof raw === 'string' ? raw.split(',').map((item) => item.trim()).filter((item) => item !== '') : raw;
+  const seniorities: Seniority[] = [];
+  const problems: string[] = [];
+  if (!Array.isArray(items) || items.length === 0) {
+    problems.push(`${label} must be a list of one or more of ${SENIORITIES.join(', ')}; got ${JSON.stringify(raw)}.`);
+  } else {
+    for (const item of items as unknown[]) {
+      if (!isSeniority(item)) {
+        problems.push(`${label} must contain only ${SENIORITIES.join(', ')}; got ${JSON.stringify(item)}.`);
+      } else if (!seniorities.includes(item)) {
+        seniorities.push(item);
+      }
+    }
+  }
+  return { seniorities, problems };
 }
 
 /** True when a lookup's depth reaches the given one. */

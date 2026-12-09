@@ -126,9 +126,12 @@ export async function findPeople(target: PeopleTarget, depth: PeopleDepth, optio
     const enriched = await apiRequest(() => context.http.request({
       url: `${APOLLO_BULK_MATCH_URL}?${flags.toString()}`, kind: 'json', method: 'POST', headers: { [KEY_HEADER]: apiKey },
       json: { details: ids.map((id) => ({ id })) },
-    }), API_NAME) as { matches?: unknown };
+    }), API_NAME) as { matches?: unknown; credits_consumed?: unknown };
     const matches = (Array.isArray(enriched.matches) ? enriched.matches as Array<MatchedPerson | null> : [])
       .filter((match) => typeof match === 'object' && match !== null);
+    // Apollo charges per person matched; credits_consumed says so exactly when it's present.
+    context.meter.addCredits(typeof enriched.credits_consumed === 'number' && Number.isInteger(enriched.credits_consumed) && enriched.credits_consumed >= 0
+      ? enriched.credits_consumed : matches.length);
     const current = matches.filter((match) => isCurrentEmployee(match, target));
     const formerIds = new Set(matches.filter((match) => !current.includes(match)).map((match) => text(match.id)));
     const matchedIds = new Set(current.map((match) => text(match.id)));

@@ -2,7 +2,7 @@ import type { Config } from '../config.js';
 import { CallBudget } from '../lookup/budget.js';
 import { planLookup, runLookup, type LookupRequest } from '../lookup/engine.js';
 import type { FieldName } from '../lookup/fields.js';
-import type { PeopleDepth } from '../lookup/people.js';
+import type { PeopleDepth, Seniority } from '../lookup/people.js';
 import { normaliseQuery, readQueryInput, type QueryInput } from '../lookup/query.js';
 import { buildResult } from '../lookup/result.js';
 import type { Logger } from '../logger.js';
@@ -34,6 +34,7 @@ export interface BatchOptions {
   only?: ProviderName[];
   exclude?: ProviderName[];
   people?: PeopleDepth;
+  seniorities?: Seniority[];
   concurrency: number;
   /** Writes one finished lookup's output to stdout. */
   write(text: string): Promise<void>;
@@ -91,13 +92,13 @@ function format(outcome: LineOutcome, options: BatchOptions, lineNumber: number)
     const body = outcome.kind === 'result'
       ? { id: outcome.id, ok: outcome.result.error === null, ...outcome.result }
       : outcome.kind === 'plan'
-        ? { id: outcome.id, ok: true, dry_run: true, providers: outcome.plan.providers, max_metered_calls: outcome.plan.maxMeteredCalls }
+        ? { id: outcome.id, ok: true, dry_run: true, providers: outcome.plan.providers, max_metered_calls: outcome.plan.maxMeteredCalls, max_credits: outcome.plan.maxCredits }
         : { id: outcome.id, ok: false, error: outcome.error, problems: outcome.problems };
     text = `${JSON.stringify(body)}\n`;
   } else if (outcome.kind === 'result') {
     text = `${renderLookupText(outcome.result, options.colour, heading)}\n\n`;
   } else if (outcome.kind === 'plan') {
-    text = `${heading}\n${renderPlanText(outcome.plan.providers, outcome.plan.maxMeteredCalls)}\n\n`;
+    text = `${heading}\n${renderPlanText(outcome.plan.providers, outcome.plan.maxMeteredCalls, outcome.plan.maxCredits)}\n\n`;
   } else {
     text = `${heading}\n  ${outcome.error.message} ${outcome.problems.join(' ')}\n\n`;
   }
@@ -140,6 +141,7 @@ async function runLine(line: string, options: BatchOptions, batchBudget: CallBud
         ...(options.only === undefined ? {} : { only: options.only }),
         ...(options.exclude === undefined ? {} : { exclude: options.exclude }),
         ...(options.people === undefined ? {} : { people: options.people }),
+        ...(options.seniorities === undefined ? {} : { seniorities: options.seniorities }),
       };
       outcome = options.isDryRun
         ? { kind: 'plan', id: parsed.id, plan: planLookup(request) }

@@ -48,14 +48,27 @@ With `apollo-io` configured, after the organisation enrichment ([providers.md](p
 
 1. **People search** (free): the business's people at the seniorities in
    `providers.apollo-io.seniorities` (by default owner, founder, C-suite, partner and director),
-   up to `providers.apollo-io.max_people` (default 5). Apollo masks surnames here.
+   up to `providers.apollo-io.max_people` (default 5). Apollo masks surnames here. One lookup can
+   ask for other seniorities with `--seniorities=manager,director` or the library's
+   `seniorities` option: a branch's useful contact is often a `manager`.
 2. **Enrichment** (`contacts` only): one call for everyone the search found, with full name,
    LinkedIn and work email. Apollo charges one credit per person it matches. Apollo's search
    also finds people who used to work there; anyone whose current employer isn't the business
    is left out. Phones and personal emails are never asked for.
 
 So at `contacts` Apollo makes three metered calls per lookup (the organisation, the search, the
-enrichment), and spends up to 1 + `max_people` credits. `find --dry-run` shows the calls.
+enrichment), and spends up to 1 + `max_people` credits. `find --dry-run` (and the library's
+`plan()`) gives the most calls and the most credits; the result's `credits` on `apollo-io` says
+what was spent ([output.md](output.md#providers)).
+
+### Paying only for the right business
+
+At `contacts`, Apollo's enrichment runs only when the website is confirmed: given in the query
+(`--url`, the library's `url`), or found and already scoring at least 60 before Apollo runs.
+A website from a search hit alone scores less, and could belong to another business, so the
+lookup stops at the free search: masked names, no credits spent on people, a warning, and
+`query.people_held_back` set to `identity_unconfirmed`. To get the contact details, look up
+again with the website you trust as the url.
 
 The key needs these endpoints:
 
@@ -80,6 +93,7 @@ The result's `people` list, most senior first ([output.md](output.md#people)):
     "title": "Founder", "seniority": "founder",
     "email": { "address": "jane.smith@example.com", "status": "verified" },
     "linkedin": "https://www.linkedin.com/in/jane-smith-example",
+    "ids": { "apollo": "5f2a0c9e1b3d4a0001a1b2c3" }, "scope": "brand",
     "confidence": 100, "sources": ["web-fetch", "apollo-io"],
     "rules": ["person.independent-agreement"], "reasons": ["web-fetch and apollo-io agree"]
   }
@@ -89,6 +103,11 @@ The result's `people` list, most senior first ([output.md](output.md#people)):
 - The site and Apollo naming the same person (same first and last name) is one person, and
   scores 100. One source alone scores 60. A masked name from Apollo's search alone scores 30.
   No one can score higher than the business itself ([confidence.md](confidence.md#people)).
+- `ids.apollo` is Apollo's id for the person, the same across lookups and whether the name is
+  masked or not: match a later lookup's people to ones you've stored on it, not on the name.
+  It's `null` for someone only the site names.
+- `scope` is `brand` for people of the business as a whole. Apollo's people are always the
+  organisation's, so on a branch lookup they're the group's head office's.
 - `email.status` is Apollo's verdict (`verified`, `guessed` and so on), or `null` from the site.
 - An email whose domain isn't the business's website's is dropped, so a Gmail address never
   comes back.
