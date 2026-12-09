@@ -681,6 +681,19 @@ describe('people', () => {
     assert.equal(joined.people[0]?.seniority, 'owner');
   });
 
+  test('two Apollo ids are two people, masked or not; a masked name joins a full one only when each is the other\'s only fit', () => {
+    const withId = (firstName: string, lastName: string | null, id: string): PersonEvidence => person(firstName, lastName, { reference: { recordId: id, detail: 'test' } });
+    const twoMasked = score(branchQuery, [siteBranch, googleBranch, apollo([withId('Jane', null, 'a1'), withId('Jane', null, 'a2')])]);
+    assert.deepEqual(twoMasked.people.map((entry) => entry.ids.apollo).sort(), ['a1', 'a2']);
+    const twoFull = score(branchQuery, [siteBranch, googleBranch, apollo([withId('Jane', 'Smith', 'a1'), withId('Jane', 'Smith', 'a2')])]);
+    assert.equal(twoFull.people.length, 2);
+    const ambiguous = score(branchQuery, [siteBranch, googleBranch, siteBrand([person('Jane', 'Smith')]), apollo([withId('Jane', null, 'a1'), withId('Jane', null, 'a2')])]);
+    assert.equal(ambiguous.people.length, 3, 'two Apollo "Jane S." fit the site\'s Jane Smith, so neither joins her');
+    assert.equal(ambiguous.people.find((entry) => entry.name === 'Jane Smith')?.ids.apollo, null);
+    const oneToOne = score(branchQuery, [siteBranch, googleBranch, siteBrand([person('Jane', 'Smith')]), apollo([withId('Jane', null, 'a1')])]);
+    assert.deepEqual(oneToOne.people.map((entry) => [entry.name, entry.ids.apollo]), [['Jane Smith', 'a1']]);
+  });
+
   test('a person can\'t be surer than the business: capped at its confidence', () => {
     const loosePlace = record('web-fetch', [fact.name('Example Estates', 'loose'), fact.phone(PHONE, 'loose')]);
     const siteWithPeople = { ...record('web-fetch', [fact.website('https://example.com/')], { scope: 'brand', subject: 'site-brand' }), people: [person('Jane', 'Smith')] };
@@ -698,6 +711,7 @@ describe('people', () => {
     ])]);
     assert.deepEqual(result.people.map((entry) => entry.name), ['Jane Smith', 'Sam Jones']);
     assert.equal(result.people[1]?.email, null);
+    assert.equal(result.people[1]?.evidence[0]?.person.email, null, 'nor shown in the evidence --explain prints');
     assert.deepEqual(result.people[0]?.email, { address: 'jane@example.com', status: 'verified' });
   });
 });

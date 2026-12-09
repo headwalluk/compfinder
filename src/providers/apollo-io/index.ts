@@ -1,5 +1,5 @@
 import type { AddressValue, Evidence, SourceRecord } from '../../lookup/types.js';
-import { BudgetExhaustedError, httpStatusCause, ProviderError } from '../../lookup/errors.js';
+import { httpStatusCause, ProviderError } from '../../lookup/errors.js';
 import { reachesDepth, type PeopleDepth, type PersonEvidence } from '../../lookup/people.js';
 import { countryRules } from '../../normalise/country/index.js';
 import { normalisePhone } from '../../normalise/phone.js';
@@ -10,7 +10,7 @@ import { getCountries } from 'libphonenumber-js';
 import { apiRequest } from '../api-errors.js';
 import type { Knowledge, Provider, ProviderContext, Readiness } from '../contract.js';
 import { PROVIDER_DECLARATIONS } from '../declarations.js';
-import { findPeople, type PeopleOptions } from './people.js';
+import { findPeople, warnPeopleFailure, type PeopleOptions } from './people.js';
 
 const API_NAME = 'Apollo.io';
 /** Organisation enrichment by domain. People come only from the endpoints in people.ts, at the lookup's depth. */
@@ -24,6 +24,8 @@ const HTTP_NOT_FOUND = 404;
 export const CONTACTS_MIN_WEBSITE_CONFIDENCE = 60;
 /** Organisation enrichment costs one credit when it finds the organisation. */
 const ENRICH_CREDITS = 1;
+/** Metered calls a lookup at contacts makes: the organisation, the search and the enrichment. */
+const CONTACTS_CALLS = 3;
 
 /** The organisation fields compfinder reads: an explicit allow-list, so people data in a response is never touched. */
 interface ApolloOrganisation {
@@ -158,22 +160,13 @@ function affordableDepth(knowledge: Knowledge, context: ProviderContext): People
   return depth;
 }
 
-/** The people step, or a warning when it fails: the organisation is kept whatever happens to its people. */
+/** The people steps, or a warning when the search fails: the organisation is kept whatever happens to its people. */
 async function peopleOrWarning(run: () => Promise<PersonEvidence[]>, context: ProviderContext): Promise<PersonEvidence[]> {
   let people: PersonEvidence[] = [];
   try {
     people = await run();
   } catch (error) {
-    if (error instanceof BudgetExhaustedError) {
-      context.warn(`${API_NAME} people weren't looked up: the metered call budget ran out.`);
-    } else if (error instanceof ProviderError) {
-      const scopeHint = error.status === 'auth_failed'
-        ? ' The API key needs the api/v1/mixed_people/api_search and api/v1/people/bulk_match endpoints.' : '';
-      context.logger.warn(`${API_NAME} people lookup failed: ${error.status}`, { detail: error.detail });
-      context.warn(`${API_NAME} people lookup failed (${error.status}): ${error.detail}${scopeHint}`);
-    } else {
-      throw error;
-    }
+    warnPeopleFailure(error, 'search', context);
   }
   return people;
 }
@@ -188,7 +181,9 @@ export function createApolloProvider(options: PeopleOptions): Provider {
         : { state: 'waiting', reason: 'no website domain known' };
     },
     maxCalls: (knowledge) => 1 + (reachesDepth(knowledge.people, 'names') ? 1 : 0) + (reachesDepth(knowledge.people, 'contacts') ? 1 : 0),
-    maxCredits: (knowledge) => ENRICH_CREDITS + (reachesDepth(knowledge.people, 'contacts') ? options.maxPeople : 0),
+    // The enrichment is the third call, after the organisation and the search, so it needs all three.
+    maxCredits: (knowledge, allowedCalls) => (allowedCalls >= 1 ? ENRICH_CREDITS : 0)
+      + (reachesDepth(knowledge.people, 'contacts') && allowedCalls >= CONTACTS_CALLS ? options.maxPeople : 0),
     async run(knowledge: Knowledge, context: ProviderContext): Promise<SourceRecord[]> {
       const domain = (knowledge.query.website ?? knowledge.fields.website)?.domain ?? '';
       const organisation = (await enrich(domain, context)).organization;

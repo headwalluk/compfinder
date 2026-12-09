@@ -51,8 +51,8 @@ export interface Provider {
   readiness(knowledge: Knowledge): Readiness;
   /** The most metered calls a run on this knowledge could make; used for budgets and --dry-run. */
   maxCalls(knowledge: Knowledge): number;
-  /** The most credits a run on this knowledge could cost, for a provider that counts them. */
-  maxCredits?(knowledge: Knowledge): number;
+  /** The most credits a run on this knowledge could cost within the metered calls it's allowed, for a provider that counts them. */
+  maxCredits?(knowledge: Knowledge, allowedCalls: number): number;
   /** Runs the lookup. Throws ProviderError for a classified failure. */
   run(knowledge: Knowledge, context: ProviderContext): Promise<SourceRecord[]>;
   /** One cheap live call proving the credentials work (providers check). Absent when there are none to check. */

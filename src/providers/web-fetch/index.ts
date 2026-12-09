@@ -41,12 +41,13 @@ const ROBOTS_CACHE_TTL_SECONDS = 24 * 60 * 60;
 /** What reading one page produced. */
 interface PageResult {
   page: ParsedPage;
-  locations: Array<{ evidence: Evidence[]; isLocalBusiness: boolean; mapsCids: string[] }>;
+  /** Each place block, with the people it names. */
+  locations: Array<{ evidence: Evidence[]; isLocalBusiness: boolean; mapsCids: string[]; people: PersonEvidence[] }>;
   brand: Evidence[];
   loose: { location: Evidence[]; brand: Evidence[] };
   manifestUrl: string | null;
   isUnreadable: boolean;
-  /** People named in the page's business blocks, read to the lookup's depth. */
+  /** People named in the page's blocks that aren't places, read to the lookup's depth. */
   people: PersonEvidence[];
 }
 
@@ -260,11 +261,15 @@ function readPage(page: ParsedPage, countryCode: string, minimumTextChars: numbe
   const allBlocks = [...blocks, ...microdataBlocks(page)];
   const locations: PageResult['locations'] = [];
   const brand: Evidence[] = [];
+  const people: PersonEvidence[] = [];
   const businessWords: string[] = [];
   for (const block of allBlocks) {
     const evidence = blockEvidence(block, page, countryCode, withheld);
+    const blockPeopleRead = blockPeople(block, page, depth);
     if (evidence.location.length > 0) {
-      locations.push({ evidence: evidence.location, isLocalBusiness: evidence.isLocalBusiness, mapsCids: evidence.mapsCids });
+      locations.push({ evidence: evidence.location, isLocalBusiness: evidence.isLocalBusiness, mapsCids: evidence.mapsCids, people: blockPeopleRead });
+    } else {
+      people.push(...blockPeopleRead);
     }
     brand.push(...evidence.brand);
     for (const item of [...evidence.location, ...evidence.brand]) {
@@ -289,7 +294,7 @@ function readPage(page: ParsedPage, countryCode: string, minimumTextChars: numbe
     loose: looseEvidence(page, countryCode, businessWords, withheld),
     manifestUrl: meta.manifestUrl,
     isUnreadable: isUnreadable(page, allBlocks.length, minimumTextChars),
-    people: allBlocks.flatMap((block) => blockPeople(block, page, depth)),
+    people,
   };
 }
 
@@ -437,6 +442,7 @@ export function createWebFetchProvider(options: WebFetchOptions): Provider {
       const brandOf = (result: PageResult): Evidence[] => result.brand.filter((item) => (!isInnerStart || item.reference.detail !== TITLE_NAME_DETAIL)
         && !isLeftoverName(item, brandName, site));
       const records: SourceRecord[] = [];
+      const businessPeople: PersonEvidence[] = [];
       for (const result of readable) {
         result.locations.forEach((location, index) => {
           const placeWords = addressWords(location.evidence);
@@ -449,12 +455,18 @@ export function createWebFetchProvider(options: WebFetchOptions): Provider {
           }
           // A block that is only a name (a team member's office, "St Albans") says nothing about a business.
           const isNameOnly = evidence.every((item) => item.field === 'name') && location.mapsCids.length === 0;
+          const role = roleFor(result, location, localSignatures,
+            isInnerStart && (result.page.url !== start.url || namesElsewhere(knowledge.query.name, location.evidence)));
+          // A branch's people stay with its record, so only the chosen branch's come back; any other place's are the business's.
+          const isBranch = !isNameOnly && (role === 'branch' || result.locations.filter((entry) => entry.isLocalBusiness).length > 1);
+          if (!isBranch) {
+            businessPeople.push(...location.people);
+          }
           if (!isNameOnly) {
             records.push({
-              source: 'web-fetch', origin, subject: `${result.page.url}#${index}`, scope: 'location',
-              role: roleFor(result, location, localSignatures,
-                isInnerStart && (result.page.url !== start.url || namesElsewhere(knowledge.query.name, location.evidence))), evidence,
+              source: 'web-fetch', origin, subject: `${result.page.url}#${index}`, scope: 'location', role, evidence,
               ...(location.mapsCids.length === 0 ? {} : { mapsCids: location.mapsCids }),
+              ...(isBranch && location.people.length > 0 ? { people: location.people } : {}),
             });
           }
         });
@@ -504,7 +516,7 @@ export function createWebFetchProvider(options: WebFetchOptions): Provider {
           context.logger.warn(`Couldn't read the web app manifest: ${error.message}`);
         }
       }
-      const people = readable.flatMap((result) => result.people);
+      const people = [...readable.flatMap((result) => result.people), ...businessPeople];
       if (brand.length > 0 || people.length > 0) {
         records.push({
           source: 'web-fetch', origin, subject: `${start.url}#brand`, scope: 'brand', role: 'unknown', evidence: brand,

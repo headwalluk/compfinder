@@ -98,6 +98,22 @@ describe('people: the site', () => {
     ]);
     assert.ok(result.people.every((person) => person.rules[0] === 'person.single-structured' && person.sources.join() === 'web-fetch'));
     assert.ok(!JSON.stringify(result).includes('Guest Writer'), 'a blog post\'s author isn\'t one of the business\'s people');
+    assert.ok(result.people.every((person) => person.scope === 'brand'), 'a one-office business\'s people are the business\'s');
+  });
+
+  test('a branch\'s people stay with the branch: on a page of branches, only the chosen one\'s come back, scoped branch', async () => {
+    const transport = fixtureTransport({
+      'https://example.org/robots.txt': SITE['https://example.org/robots.txt'] as FixtureRoute,
+      'https://example.org/branches/': { file: 'web-fetch/people/branches.html' },
+    });
+    const config = testConfig({ variables: { COMPFINDER_PEOPLE: 'names' } });
+    const outcome = await runLookup({
+      query: makeQuery({ url: 'https://example.org/branches/', postcode: 'RG1 2AA' }), providers: builtInProviders(config), config,
+      logger: quietLogger, transport, isDownloadSkipped: true,
+    });
+    const result = buildResult(outcome, { isExplain: false });
+    assert.equal(result.fields.address.value === null ? null : (result.fields.address.value as { postcode: string }).postcode, 'RG1 2AA');
+    assert.deepEqual(result.people.map((person) => [person.name, person.scope]), [['Rita Reading', 'branch']]);
   });
 
   test('contacts: a Person node\'s own email and LinkedIn; a personal email elsewhere on the page is still withheld', async () => {
@@ -173,6 +189,9 @@ describe('people: Apollo', () => {
     });
     assert.deepEqual([planAt('names').maxCredits, planAt('contacts').maxCredits], [1, 6]);
     assert.equal(planAt('contacts').providers.find((provider) => provider.name === 'web-fetch')?.maxCredits, null);
+    const tightConfig = testConfig({ variables: { COMPFINDER_APOLLO_API_KEY: APOLLO_KEY }, fileText: '[budgets]\nmetered_calls_per_lookup = 2\n' });
+    const tight = planLookup({ query: makeQuery(QUERY), providers: builtInProviders(tightConfig), config: tightConfig, logger: quietLogger, people: 'contacts', only: ['apollo-io'] });
+    assert.deepEqual([tight.maxMeteredCalls, tight.maxCredits], [2, 1], 'two calls can\'t reach the paid enrichment');
   });
 
   test('every person carries Apollo\'s id, the same masked or enriched, and a scope', async () => {
@@ -238,7 +257,25 @@ describe('people: Apollo', () => {
     assert.deepEqual(result.people, []);
   });
 
-  test('a budget that runs out before the enrichment keeps the organisation and says the people weren\'t looked up', async () => {
+  test('a key without bulk_match keeps the searched names, masked, with a warning naming that endpoint', async () => {
+    const { result } = await find({
+      routes: { ...APOLLO, [MATCH_URL]: { status: 403, body: '{"error_details":{"code":"AUTH.AUTHORIZATION.ENDPOINT_ACCESS_DENIED"}}' } },
+      variables: { COMPFINDER_APOLLO_API_KEY: APOLLO_KEY, COMPFINDER_PEOPLE: 'contacts' },
+    });
+    assert.deepEqual(result.people.map((person) => person.name), ['Jane S.', 'Robin H.', 'Sam J.']);
+    assert.ok(result.warnings.some((warning) => /contact details weren't looked up \(auth_failed\).*api\/v1\/people\/bulk_match/.test(warning)));
+    assert.equal(result.providers.find((provider) => provider.name === 'apollo-io')?.credits, 1);
+  });
+
+  test('a fractional credits_consumed is reported as Apollo gave it', async () => {
+    const { result } = await find({
+      routes: { ...APOLLO, [MATCH_URL]: { status: 200, body: '{"credits_consumed":0.5,"matches":[{"id":"p1","first_name":"Jane","last_name":"Smith"}]}', headers: { 'content-type': 'application/json' } } },
+      variables: { COMPFINDER_APOLLO_API_KEY: APOLLO_KEY, COMPFINDER_PEOPLE: 'contacts' },
+    });
+    assert.equal(result.providers.find((provider) => provider.name === 'apollo-io')?.credits, 1.5);
+  });
+
+  test('a budget that runs out before the enrichment keeps the organisation and the searched names, and says why', async () => {
     const { result, transport } = await find({
       routes: { ...APOLLO },
       variables: { COMPFINDER_APOLLO_API_KEY: APOLLO_KEY, COMPFINDER_PEOPLE: 'contacts' },
@@ -246,6 +283,7 @@ describe('people: Apollo', () => {
     });
     assert.deepEqual(apolloRequests(transport), [`GET ${ENRICH_URL}`, `POST ${SEARCH_URL}`]);
     assert.equal(result.fields.name.sources.includes('apollo-io'), true);
-    assert.ok(result.warnings.some((warning) => /people weren't looked up: the metered call budget ran out/.test(warning)));
+    assert.ok(result.warnings.some((warning) => /contact details weren't looked up: the metered call budget ran out/.test(warning)));
+    assert.equal(result.people.length, 3, 'the free search\'s masked names are kept');
   });
 });

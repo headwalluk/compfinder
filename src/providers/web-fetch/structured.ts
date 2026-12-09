@@ -63,16 +63,30 @@ function referencedValues(value: unknown, nodesById: ReadonlyMap<string, Record<
   return values.map((entry) => (isObject(entry) && typeof entry['@id'] === 'string' ? nodesById.get(entry['@id']) ?? entry : entry));
 }
 
+/** Every Person node by the employers its worksFor names: the employer node itself, and its @id when it has one. */
+function workersByEmployer(
+  nodes: ReadonlyArray<Record<string, unknown>>, nodesById: ReadonlyMap<string, Record<string, unknown>>,
+): Map<unknown, Array<Record<string, unknown>>> {
+  const workers = new Map<unknown, Array<Record<string, unknown>>>();
+  for (const person of nodes.filter(isPerson)) {
+    for (const employer of referencedValues(person.worksFor, nodesById)) {
+      const keys = isObject(employer) && typeof employer['@id'] === 'string' ? [employer, employer['@id']] : [employer];
+      for (const key of keys) {
+        workers.set(key, [...(workers.get(key) ?? []), person]);
+      }
+    }
+  }
+  return workers;
+}
+
 /** The Person nodes a business names in its people properties, and any that give it as their worksFor. */
 function peopleOf(
-  node: Record<string, unknown>, nodes: ReadonlyArray<Record<string, unknown>>, nodesById: ReadonlyMap<string, Record<string, unknown>>,
+  node: Record<string, unknown>, workers: ReadonlyMap<unknown, ReadonlyArray<Record<string, unknown>>>, nodesById: ReadonlyMap<string, Record<string, unknown>>,
 ): Array<Record<string, unknown>> {
   const named = PERSON_PROPERTIES.flatMap((property) => referencedValues(node[property], nodesById)).filter(isPerson);
   const nodeId = typeof node['@id'] === 'string' ? node['@id'] : null;
-  const workers = nodes.filter(isPerson).filter((person) => referencedValues(person.worksFor, nodesById).some((employer) => (
-    employer === node || (nodeId !== null && isObject(employer) && employer['@id'] === nodeId)
-  )));
-  return [...new Set([...named, ...workers])].slice(0, MAX_PEOPLE_PER_BLOCK);
+  const working = [...(workers.get(node) ?? []), ...(nodeId === null ? [] : workers.get(nodeId) ?? [])];
+  return [...new Set([...named, ...working])].slice(0, MAX_PEOPLE_PER_BLOCK);
 }
 
 /** Replaces {"@id": "..."} references with the node they name, one level deep. */
@@ -119,8 +133,9 @@ export function jsonLdBlocks(page: ParsedPage): { blocks: BusinessBlock[]; badSc
   const nodesById = new Map(nodes.filter((node) => typeof node['@id'] === 'string').map((node) => [node['@id'] as string, node]));
   // A bare {"@id"} reference is a node too, and can come after the definition it points at; people need the definition.
   const definitions = new Map(nodes.filter((node) => typeof node['@id'] === 'string' && Object.keys(node).length > 1).map((node) => [node['@id'] as string, node]));
+  const workers = workersByEmployer(nodes, definitions);
   const blocks = nodes
-    .map((node) => blockFor(typeNames(node['@type']), resolveReferences(node, nodesById), 'json-ld', peopleOf(node, nodes, definitions)))
+    .map((node) => blockFor(typeNames(node['@type']), resolveReferences(node, nodesById), 'json-ld', peopleOf(node, workers, definitions)))
     .filter((block) => block !== null)
     .slice(0, MAX_BLOCKS_PER_PAGE);
   return { blocks, badScripts };
@@ -174,7 +189,7 @@ export function microdataBlocks(page: ParsedPage): BusinessBlock[] {
   return scopes
     .map((scope) => {
       const properties = microdataItem(scope, page.baseUrl);
-      return blockFor(typeNames(properties['@type']), properties, 'microdata', peopleOf(properties, [], new Map()));
+      return blockFor(typeNames(properties['@type']), properties, 'microdata', peopleOf(properties, new Map(), new Map()));
     })
     .filter((block) => block !== null)
     .slice(0, MAX_BLOCKS_PER_PAGE);

@@ -1,3 +1,4 @@
+import { BudgetExhaustedError, ProviderError } from '../../lookup/errors.js';
 import { isSeniority, linkedinProfile, reachesDepth, splitName, type PeopleDepth, type PersonEvidence, type Seniority } from '../../lookup/people.js';
 import { normaliseEmail } from '../../normalise/email.js';
 import { sanitiseText } from '../../normalise/text.js';
@@ -104,7 +105,51 @@ function matchedPerson(person: MatchedPerson): PersonEvidence | null {
   };
 }
 
-/** Finds the people of interest at an organisation: a free search, then at contacts one bulk enrichment call. */
+/** The endpoint each people step needs in the key's scope, for the warning when the key lacks it. */
+const STEP_ENDPOINTS = { search: 'api/v1/mixed_people/api_search', enrichment: 'api/v1/people/bulk_match' } as const;
+const STEP_WORDS = { search: 'people weren\'t looked up', enrichment: 'contact details weren\'t looked up' } as const;
+
+/** Warns about a people step that failed or ran out of budget; anything else is rethrown. */
+export function warnPeopleFailure(error: unknown, step: keyof typeof STEP_ENDPOINTS, context: ProviderContext): void {
+  if (error instanceof BudgetExhaustedError) {
+    context.warn(`${API_NAME} ${STEP_WORDS[step]}: the metered call budget ran out.`);
+  } else if (error instanceof ProviderError) {
+    const scopeHint = error.status === 'auth_failed' ? ` The API key needs the ${STEP_ENDPOINTS[step]} endpoint.` : '';
+    context.logger.warn(`${API_NAME} people ${step} failed: ${error.status}`, { detail: error.detail });
+    context.warn(`${API_NAME} ${STEP_WORDS[step]} (${error.status}): ${error.detail}${scopeHint}`);
+  } else {
+    throw error;
+  }
+}
+
+/** Enriches the people a search found, keeping current staff in full and any it didn't match masked. */
+async function enrichPeople(
+  found: readonly PersonEvidence[], ids: readonly string[], target: PeopleTarget, apiKey: string, context: ProviderContext,
+): Promise<PersonEvidence[]> {
+  const flags = new URLSearchParams({ reveal_personal_emails: 'false', reveal_phone_number: 'false' });
+  const enriched = await apiRequest(() => context.http.request({
+    url: `${APOLLO_BULK_MATCH_URL}?${flags.toString()}`, kind: 'json', method: 'POST', headers: { [KEY_HEADER]: apiKey },
+    json: { details: ids.map((id) => ({ id })) },
+  }), API_NAME) as { matches?: unknown; credits_consumed?: unknown };
+  const matches = (Array.isArray(enriched.matches) ? enriched.matches as Array<MatchedPerson | null> : [])
+    .filter((match) => typeof match === 'object' && match !== null);
+  // Apollo charges per person matched; credits_consumed says so exactly, fractions included, when it's present.
+  const consumed = enriched.credits_consumed;
+  context.meter.addCredits(typeof consumed === 'number' && Number.isFinite(consumed) && consumed >= 0 ? consumed : matches.length);
+  const current = matches.filter((match) => isCurrentEmployee(match, target));
+  const formerIds = new Set(matches.filter((match) => !current.includes(match)).map((match) => text(match.id)));
+  const matchedIds = new Set(current.map((match) => text(match.id)));
+  if (formerIds.size > 0) {
+    context.logger.info(`${API_NAME}: ${formerIds.size} person(s) found by search no longer work at ${target.domain}; left out`);
+  }
+  // A search result enrichment didn't match stays, masked; one it matched is replaced by the full record.
+  return [
+    ...current.map(matchedPerson).filter((person) => person !== null),
+    ...found.filter((person) => !formerIds.has(person.reference.recordId ?? null) && !matchedIds.has(person.reference.recordId ?? null)),
+  ];
+}
+
+/** Finds the people of interest at an organisation: a free search, then at contacts one bulk enrichment call. A failed enrichment keeps the search's names. */
 export async function findPeople(target: PeopleTarget, depth: PeopleDepth, options: PeopleOptions, apiKey: string, context: ProviderContext): Promise<PersonEvidence[]> {
   const parameters = new URLSearchParams({ per_page: String(options.maxPeople), page: FIRST_PAGE });
   if (target.organisationId === null) {
@@ -122,27 +167,11 @@ export async function findPeople(target: PeopleTarget, depth: PeopleDepth, optio
   let people = found.map(searchedPerson).filter((person) => person !== null);
   const ids = found.map((person) => text(person.id)).filter((id) => id !== null);
   if (reachesDepth(depth, 'contacts') && ids.length > 0) {
-    const flags = new URLSearchParams({ reveal_personal_emails: 'false', reveal_phone_number: 'false' });
-    const enriched = await apiRequest(() => context.http.request({
-      url: `${APOLLO_BULK_MATCH_URL}?${flags.toString()}`, kind: 'json', method: 'POST', headers: { [KEY_HEADER]: apiKey },
-      json: { details: ids.map((id) => ({ id })) },
-    }), API_NAME) as { matches?: unknown; credits_consumed?: unknown };
-    const matches = (Array.isArray(enriched.matches) ? enriched.matches as Array<MatchedPerson | null> : [])
-      .filter((match) => typeof match === 'object' && match !== null);
-    // Apollo charges per person matched; credits_consumed says so exactly when it's present.
-    context.meter.addCredits(typeof enriched.credits_consumed === 'number' && Number.isInteger(enriched.credits_consumed) && enriched.credits_consumed >= 0
-      ? enriched.credits_consumed : matches.length);
-    const current = matches.filter((match) => isCurrentEmployee(match, target));
-    const formerIds = new Set(matches.filter((match) => !current.includes(match)).map((match) => text(match.id)));
-    const matchedIds = new Set(current.map((match) => text(match.id)));
-    if (formerIds.size > 0) {
-      context.logger.info(`${API_NAME}: ${formerIds.size} person(s) found by search no longer work at ${target.domain}; left out`);
+    try {
+      people = await enrichPeople(people, ids, target, apiKey, context);
+    } catch (error) {
+      warnPeopleFailure(error, 'enrichment', context);
     }
-    // A search result enrichment didn't match stays, masked; one it matched is replaced by the full record.
-    people = [
-      ...current.map(matchedPerson).filter((person) => person !== null),
-      ...people.filter((person) => !formerIds.has(person.reference.recordId ?? null) && !matchedIds.has(person.reference.recordId ?? null)),
-    ];
   }
   return people;
 }

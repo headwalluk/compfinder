@@ -183,7 +183,8 @@ the logo. `cached_calls` counts the requests answered from the response cache, w
 the metered-call budgets limit. `metered` says whether the provider is a paid one.
 `credits` (since 1.2) is what the provider's API charged in its own credits, for a provider that
 bills that way: `apollo-io` counts 1 for an organisation found, plus what people enrichment
-reports it consumed (one per person matched). It's `null` for the others, whose cost is their
+reports it consumed (one per person matched; Apollo can charge fractions on some plans, so it
+isn't always a whole number). It's `null` for the others, whose cost is their
 `metered_calls`.
 
 ## Batch lines

@@ -9,17 +9,21 @@ what comes back.
 How far a lookup goes is one setting, the **people depth**. Each depth includes the ones before
 it; you choose one.
 
-| Depth | Sources | Apollo credits per business | Each person has |
+| Depth | Sources | Apollo credits for people | Each person has |
 |---|---|---|---|
 | `none` | none | 0 | no people |
 | `names` | the site's markup, Apollo's people search | 0 | name and title. When only Apollo's search names someone, their surname is masked ("Jane S.") |
 | `contacts` | as `names`, plus Apollo's enrichment | 1 per person enriched | full name, title, seniority, LinkedIn profile and work email |
 
+These are on top of Apollo's organisation enrichment, which runs at every depth whenever
+`apollo-io` is configured and a website is known, and costs one credit when Apollo knows the
+organisation.
+
 Set it in three ways, each overriding the one before:
 
 - `people` in `config.toml`, or `COMPFINDER_PEOPLE` ([configuration.md](configuration.md)). The
   default is `auto`: `names` when `apollo-io` is configured, `none` otherwise. So without an
-  Apollo key nothing changes, and the default never spends an Apollo credit;
+  Apollo key nothing changes, and the default spends no credits on people;
 - `--people=none|names|contacts` on `find` ([cli.md](cli.md));
 - `people` in the library's `find(query, options)`, typed `PeopleDepth`, with the list of
   depths exported as `PEOPLE_DEPTHS` ([library.md](library.md)).
@@ -79,8 +83,9 @@ The key needs these endpoints:
 | `api/v1/people/bulk_match` | `contacts` |
 
 A key without the people endpoints still gets the organisation; a warning names what's missing.
-If the metered-call budget runs out before the people step, the organisation is kept and a
-warning says the people weren't looked up.
+A key with the search but not `bulk_match` gets the masked names, with a warning. If the
+metered-call budget runs out before a people step, the organisation and anything already found
+are kept, and a warning says which step didn't run.
 
 ## What comes back
 
@@ -106,8 +111,10 @@ The result's `people` list, most senior first ([output.md](output.md#people)):
 - `ids.apollo` is Apollo's id for the person, the same across lookups and whether the name is
   masked or not: match a later lookup's people to ones you've stored on it, not on the name.
   It's `null` for someone only the site names.
-- `scope` is `brand` for people of the business as a whole. Apollo's people are always the
-  organisation's, so on a branch lookup they're the group's head office's.
+- `scope` is `brand` for people of the business as a whole, and `branch` for people a branch's
+  own markup names (on its own page, or on a page listing several branches, where only the
+  chosen branch's people come back). Apollo's people are always the organisation's, so on a
+  branch lookup they're the group's head office's.
 - `email.status` is Apollo's verdict (`verified`, `guessed` and so on), or `null` from the site.
 - An email whose domain isn't the business's website's is dropped, so a Gmail address never
   comes back.

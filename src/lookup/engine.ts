@@ -402,7 +402,7 @@ export function planLookup(request: LookupRequest): { providers: PlannedProvider
         planned.set(name, line('skipped', 'over budget'));
       } else {
         remaining -= calls;
-        planned.set(name, line('would_run', null, calls, provider.maxCredits?.(knowledge) ?? 0));
+        planned.set(name, line('would_run', null, calls, provider.maxCredits?.(knowledge, calls) ?? 0));
         knowledge = assumeFound(knowledge, declaration.supplies);
       }
       waiting.delete(name);

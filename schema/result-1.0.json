@@ -173,7 +173,7 @@
           "calls": { "type": "integer", "minimum": 0 },
           "cached_calls": { "type": "integer", "minimum": 0 },
           "metered_calls": { "type": "integer", "minimum": 0 },
-          "credits": { "description": "Credits its API charged, for a provider that counts them (apollo-io); null for the rest. Since 1.2.", "type": ["integer", "null"], "minimum": 0 },
+          "credits": { "description": "Credits its API charged, for a provider that counts them (apollo-io); null for the rest. Apollo can charge fractions. Since 1.2.", "type": ["number", "null"], "minimum": 0 },
           "metered": { "type": "boolean" }
         }
       }

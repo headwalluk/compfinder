@@ -38,7 +38,9 @@ All notable changes to this project are documented here. The format follows
   `OutputPerson`.
 - Schema 1.2, for callers that store people and pay for them:
   - `credits` on each provider: the Apollo credits a lookup spent (1 for the organisation, plus
-    what the people enrichment reports it consumed); `null` for providers billed by the call.
+    what the people enrichment reports it consumed, fractions included); `null` for providers
+    billed by the call. If the enrichment fails or runs out of budget, the search's masked
+    names are kept.
     `plan()` and `--dry-run` give `maxCredits` / `max_credits`, the most it could cost.
   - Each person's `ids.apollo` (Apollo's person id, the same masked or not, for matching a later
     lookup's people) and `scope` (`brand` or `branch`).

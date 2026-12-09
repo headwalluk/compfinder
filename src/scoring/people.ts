@@ -40,24 +40,53 @@ function preferred(items: readonly PersonItem[]): PersonItem[] {
   return [...items].sort((first, second) => rank(first) - rank(second));
 }
 
-/** Groups people across sources: one full name is one person; a masked name joins the one full name it fits. */
+/** Apollo's id for the person in an item, or null when the item isn't Apollo's. */
+function apolloIdOf(item: PersonItem): string | null {
+  return item.record.source === 'apollo-io' ? item.person.reference.recordId ?? null : null;
+}
+
+/** The Apollo ids already in a group. */
+function apolloIdsIn(group: readonly PersonItem[]): Set<string> {
+  return new Set(group.map(apolloIdOf).filter((id) => id !== null));
+}
+
+/** Groups people: one full name is one person, two Apollo ids are two people, and a masked name joins a full name only one-to-one. */
 function groupPeople(items: readonly PersonItem[]): PersonItem[][] {
   const groups = new Map<string, PersonItem[]>();
   const masked: PersonItem[] = [];
   for (const item of items) {
+    const apolloId = apolloIdOf(item);
     if (item.person.lastName === null) {
       masked.push(item);
     } else {
-      const key = `${nameKey(item.person.firstName)}|${nameKey(item.person.lastName)}`;
+      const nameOnly = `${nameKey(item.person.firstName)}|${nameKey(item.person.lastName)}`;
+      const existing = apolloIdsIn(groups.get(nameOnly) ?? []);
+      const key = apolloId !== null && existing.size > 0 && !existing.has(apolloId) ? `${nameOnly}#${apolloId}` : nameOnly;
       groups.set(key, [...(groups.get(key) ?? []), item]);
     }
   }
+  const fitsFor = new Map<PersonItem, string[]>();
   for (const item of masked) {
     const first = nameKey(item.person.firstName);
     const initial = nameKey(item.person.lastInitial ?? '');
-    const fits = [...groups.entries()].filter(([key, group]) => key.startsWith(`${first}|`) && key.slice(first.length + 1).startsWith(initial)
-      && group.some((member) => member.person.lastName !== null));
-    const key = fits.length === 1 && fits[0] !== undefined ? fits[0][0] : `${first}|${initial}*`;
+    const apolloId = apolloIdOf(item);
+    const sameId = [...groups.entries()].filter(([, group]) => apolloId !== null && apolloIdsIn(group).has(apolloId)).map(([key]) => key);
+    const byName = [...groups.entries()].filter(([key, group]) => key.startsWith(`${first}|`) && key.slice(first.length + 1).startsWith(initial)
+      && apolloIdsIn(group).size === 0).map(([key]) => key);
+    fitsFor.set(item, sameId.length > 0 ? sameId : byName);
+  }
+  const claims = new Map<string, number>();
+  for (const fits of fitsFor.values()) {
+    for (const key of fits) {
+      claims.set(key, (claims.get(key) ?? 0) + 1);
+    }
+  }
+  for (const item of masked) {
+    const fits = fitsFor.get(item) ?? [];
+    const only = fits.length === 1 ? fits[0] : undefined;
+    const isOneToOne = only !== undefined && claims.get(only) === 1;
+    const ownKey = `${nameKey(item.person.firstName)}|${nameKey(item.person.lastInitial ?? '')}*${apolloIdOf(item) ?? ''}`;
+    const key = isOneToOne ? only : ownKey;
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
   return [...groups.values()];
@@ -103,7 +132,11 @@ function scorePerson(group: readonly PersonItem[], identity: IdentityResult, web
     rules,
     reasons,
     sources,
-    evidence: group.map((item) => ({ source: item.record.source, person: item.person })),
+    // Explain output shows each source's view, but never an email the person's own result would drop.
+    evidence: group.map((item) => ({
+      source: item.record.source,
+      person: item.person.email === null || isWorkEmail(item.person.email.address) ? item.person : { ...item.person, email: null },
+    })),
   };
 }
 
