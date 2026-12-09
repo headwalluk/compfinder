@@ -268,10 +268,6 @@ Evidence, reasons and the conflicting values themselves are in the JSON output.
 The JSON Schema allows additional properties, so a result from a later 1.x release still
 validates against the 1.0 schema.
 
-1.3 returns possibly personal email addresses, with `kind: possibly-personal`, and LinkedIn
-`/in/` profiles in `socials`, with `kind: person`. 1.2 left both out and counted them in
-`warnings`.
-
 1.1 added `people`, `query.people` and the `person_` CSV columns. It's the one minor version
 that changes a CSV's row count: a lookup with people gives one row per person. That only
 happens when the people depth isn't `none`, which needs an `apollo-io` key or a `people`
@@ -280,6 +276,10 @@ setting.
 1.2 added `credits` to each provider, `query.people_held_back`, each person's `ids` and `scope`,
 and the `person_apollo_id` and `person_scope` CSV columns. Schema 1.1 was never released on its
 own: package 1.2.0 was the first to carry people, at schema 1.2.
+
+1.3 added `kind` to each social profile, and the `possibly-personal` email `kind`. It returns
+possibly personal email addresses and LinkedIn `/in/` profiles (`kind: person`) that 1.2 left
+out and counted in `warnings`. Those two warnings are gone, as nothing is withheld any more.
 
 The package itself follows semantic versioning on the same terms. Within 1.x, these only grow:
 rule IDs, warnings, provider statuses, `cause` values, error codes, optional fields, CLI options

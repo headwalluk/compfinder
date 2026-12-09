@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-09
+
 ### Changed
 
 - Email addresses that don't look like role addresses are returned rather than withheld, as
@@ -264,7 +266,8 @@ All notable changes to this project are documented here. The format follows
 - A Google Maps `?cid=` link in a site's schema (`hasMap` or `sameAs`) links the site to Google's
   listing for the same place, so they agree even when their phone or address differs.
 
-[Unreleased]: https://github.com/headwalluk/compfinder/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/headwalluk/compfinder/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/headwalluk/compfinder/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/headwalluk/compfinder/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/headwalluk/compfinder/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/headwalluk/compfinder/compare/v1.0.0...v1.0.1
