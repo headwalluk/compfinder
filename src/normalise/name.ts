@@ -49,13 +49,14 @@ export function nameTokens(name: string): string[] {
   return comparable === '' ? [] : comparable.split(' ');
 }
 
-/** Equal when the same words remain after normalising, in any order; compatible when one name's words are all in the other; else incompatible. */
+/** Equal when the same words remain after normalising, in any order, or the same letters with the spaces taken out ("Verify Trusted", "VerifyTrusted"); compatible when one name's words are all in the other; else incompatible. */
 export function compareNames(first: string, second: string): NameRelation {
   const firstTokens = new Set(nameTokens(first));
   const secondTokens = new Set(nameTokens(second));
   let relation: NameRelation;
   const isSameWords = firstTokens.size === secondTokens.size && [...firstTokens].every((token) => secondTokens.has(token));
-  if (comparableName(first) === comparableName(second) || (firstTokens.size > 0 && isSameWords)) {
+  const isSameLetters = firstTokens.size > 0 && nameTokens(first).join('') === nameTokens(second).join('');
+  if (comparableName(first) === comparableName(second) || (firstTokens.size > 0 && isSameWords) || isSameLetters) {
     relation = 'equal';
   } else if (firstTokens.size > 0 && secondTokens.size > 0
     && ([...firstTokens].every((token) => secondTokens.has(token)) || [...secondTokens].every((token) => firstTokens.has(token)))) {

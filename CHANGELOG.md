@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 
 - Brave Search leaves a trailing "Ltd", "Ltd." or "Limited" out of the name it searches for, so
   results lean towards the business's own site rather than company registries.
+- Names that differ only in their spaces now match: "Verify Trusted Ltd" is the site's
+  "VerifyTrusted", where before the site was rejected as a different business. In the recorded
+  test sets this changed one result: Kwik Fit's head office name now scores 100, the site's
+  "KwikFit" and Google's "Kwik Fit" agreeing, where they were a conflict at 30.
 
 ### Added
 

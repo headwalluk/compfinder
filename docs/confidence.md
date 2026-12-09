@@ -98,7 +98,9 @@ are never matched with typos allowed, so `Smith Estates` and `Smyth Estates` sta
 
 All name comparisons ignore case, punctuation, word order, legal suffixes, connecting words
 (`and`, `in`, `at`, `of`, `the`, `for`) and plain plurals. So `Example & Co Estate Agents & Letting
-Agents in Reading` and `Example & Co Reading Lettings & Estate Agents` are the same name. A word of
+Agents in Reading` and `Example & Co Reading Lettings & Estate Agents` are the same name. Two names
+whose words, run together, spell the same letters are the same name too: `Verify Trusted Ltd` and
+`VerifyTrusted`. A word of
 your query's name that is in a candidate's own address (its town, or any part of Google's
 formatted address) can be missing from the
 candidate's name: `Example Poole Nunthorpe` matches a listing called `Example Poole Estate Agents`
@@ -151,8 +153,9 @@ search, which returns only its best few matches, so the list may not be complete
 
 For each field, values that are the same fact are grouped. Phone numbers are equal by E.164,
 addresses by postcode and building number, websites by site, and names compared as in
-[Identity](#identity): case, punctuation, word order, connecting words, plain plurals and legal
-suffixes (`Ltd`, `Limited`, `PLC`, `LLP`, `Co`, `Company`, `& Co` and similar) ignored. The
+[Identity](#identity): case, punctuation, word order, connecting words, plain plurals, legal
+suffixes (`Ltd`, `Limited`, `PLC`, `LLP`, `Co`, `Company`, `& Co` and similar) and the spaces
+between words ignored. The
 group with the most independent sources wins.
 
 | Rule | Score | Applies when |

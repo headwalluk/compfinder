@@ -102,6 +102,12 @@ describe('business names', () => {
     assert.equal(compareNames('Example Estates Reading', 'Example Estates Wokingham'), 'incompatible');
   });
 
+  test('names that differ only in their spaces are equal: a brand written as one word', () => {
+    assert.equal(compareNames('Verify Trusted Ltd', 'VerifyTrusted'), 'equal');
+    assert.equal(compareNames('Bay Tree Cafe', 'Baytree Cafe'), 'equal');
+    assert.equal(compareNames('Baytree', 'Bay Trees Nursery'), 'incompatible', 'the letters must match whole, not in part');
+  });
+
   test('Co, Company and & Co are legal suffixes too', () => {
     assert.equal(compareNames('Rebellion Beer Company', 'Rebellion Beer Co. Ltd.'), 'equal');
     assert.equal(compareNames('Smith & Co', 'Smith'), 'equal');
