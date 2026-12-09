@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Brave Search leaves a trailing "Ltd", "Ltd." or "Limited" out of the name it searches for, so
+  results lean towards the business's own site rather than company registries.
+
 ### Added
 
 - The `apollo-io` provider: Apollo.io organisation enrichment by the website's domain, one

@@ -6,7 +6,7 @@ import { buildResult, type LookupResult } from '../src/lookup/result.js';
 import type { TransportRequest } from '../src/net/transport.js';
 import { builtInProviders } from '../src/providers/registry.js';
 import { searchUrl } from '../src/providers/brave-search-api/index.js';
-import { isDirectoryHost } from '../src/providers/search/common.js';
+import { isDirectoryHost, withoutLegalSuffix } from '../src/providers/search/common.js';
 import { fixtureTransport, type FixtureResponse, type FixtureRoute, type FixtureTransport } from './helpers/fixture-transport.js';
 import { makeQuery, testConfig } from './helpers/records.js';
 import { quietLogger } from './helpers/stub-providers.js';
@@ -41,6 +41,18 @@ function statusOf(result: LookupResult, name: string): string {
   const report = result.providers.find((provider) => provider.name === name);
   return `${report?.status ?? 'missing'}${report?.reason === null || report?.reason === undefined ? '' : `: ${report.reason}`}`;
 }
+
+describe('search text', () => {
+  test('a trailing Ltd or Limited is left out of the search; one inside a name, or a name that is only the suffix, stays', () => {
+    assert.equal(withoutLegalSuffix('Verify Trusted Ltd'), 'Verify Trusted');
+    assert.equal(withoutLegalSuffix('Verify Trusted Ltd.'), 'Verify Trusted');
+    assert.equal(withoutLegalSuffix('Example Estates, Limited'), 'Example Estates');
+    assert.equal(withoutLegalSuffix('EXAMPLE ESTATES LIMITED'), 'EXAMPLE ESTATES');
+    assert.equal(withoutLegalSuffix('Limited Edition Prints'), 'Limited Edition Prints');
+    assert.equal(withoutLegalSuffix('Altdorf Bakery'), 'Altdorf Bakery');
+    assert.equal(withoutLegalSuffix('Limited'), 'Limited');
+  });
+});
 
 describe('brave-search-api', () => {
   test('5. no website: Brave finds the site past the directories, and web-fetch reads it', async () => {

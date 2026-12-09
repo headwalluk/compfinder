@@ -32,9 +32,17 @@ export function searchReadiness(knowledge: Knowledge): Readiness {
   return readiness;
 }
 
-/** The search text: the business name plus the best location known. */
+/** A company-type suffix at the end of a name ("Ltd", "Ltd.", "Limited"), with any comma before it. */
+const LEGAL_SUFFIX = /,?\s+(?:ltd\.?|limited)$/i;
+
+/** A name without its trailing Ltd or Limited, which crowds a search towards company registries. */
+export function withoutLegalSuffix(name: string): string {
+  return name.replace(LEGAL_SUFFIX, '').trim();
+}
+
+/** The search text: the business name, without Ltd or Limited, plus the best location known. */
 export function searchQuery(knowledge: Knowledge): string {
-  const name = knowledge.query.name ?? knowledge.fields.name ?? '';
+  const name = withoutLegalSuffix(knowledge.query.name ?? knowledge.fields.name ?? '');
   const location = knowledge.query.postcode ?? knowledge.fields.address?.postcode ?? knowledge.fields.address?.town ?? knowledge.query.address ?? '';
   return [name, location].filter((part) => part !== '').join(' ');
 }

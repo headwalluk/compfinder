@@ -172,7 +172,9 @@ Failures: a rejected or invalid key is `auth_failed`, a quota or rate limit is
 ## brave-search-api
 
 Finds a business's website when none was given. It needs a name to search for, and searches for
-it with the best location known, in the lookup's country. It makes one metered call, and runs
+it with the best location known, in the lookup's country. A trailing "Ltd" or "Limited" is left
+out of the search text, because it steers results towards company registries rather than the
+business's own site. It makes one metered call, and runs
 only while no website is known.
 
 - **The website** is the first result whose host isn't a directory, social network or property
